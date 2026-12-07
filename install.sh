@@ -35,6 +35,7 @@ load_config() {
   set -a
   source "$REPO_DIR/config.env"
   set +a
+  export WORKFLOW_REPO_DIR="$REPO_DIR"
   local name value
   for name in "${REQUIRED[@]}"; do
     [ -n "${!name:-}" ] || fail "$name is empty in config.env"

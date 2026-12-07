@@ -136,6 +136,10 @@ number and:
 Then ask: "Apply which skill updates?". Change nothing before the user answers. Then edit only the
 items that the user chose, and add one line for each answered item under `## Patterns`:
 `Decided: <pattern> — applied in <file>` or `Decided: <pattern> — rejected`. `/gaps` and `/triage`
-can make these edits too, because a skill file is not code of the repository. If the user keeps the
-skills in a clone of the workflow repository, also make the same change there, so that the next
-install keeps it.
+can make these edits too, because a skill file is not code of the repository.
+
+The installed files are copies. Make each chosen change in the source too, so that the next install
+keeps it: `{{WORKFLOW_REPO_DIR}}/skills/<skill>/`, `{{WORKFLOW_REPO_DIR}}/kit/docs/` or
+`{{WORKFLOW_REPO_DIR}}/project.md`. The source files have placeholders in double braces where the
+installed files have the values of `config.env`. Keep these placeholders. Do not commit in the
+source: the user reviews and commits the change.
