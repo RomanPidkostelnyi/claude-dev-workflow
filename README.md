@@ -285,6 +285,12 @@ The skills learn from their runs, but they never change themselves without you. 
 
 ## Install
 
+For the Welley `web-apps` repository, follow [`web-apps/SETUP.md`](web-apps/SETUP.md). It lists what
+to connect, a filled-in `config.env`, and a ready `project.md` in
+[`web-apps/project.md`](web-apps/project.md).
+
+For another repository:
+
 ```bash
 git clone git@github.com:<owner>/claude-dev-workflow.git
 cd claude-dev-workflow

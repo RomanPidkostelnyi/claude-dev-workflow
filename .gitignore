@@ -1,4 +1,4 @@
-config.env
-project.md
+/config.env
+/project.md
 .DS_Store
 __pycache__/
