@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+from wfconfig import CONFIG
+
+ME = CONFIG["GITHUB_LOGIN"]
+BOT = CONFIG.get("QA_BOT_LOGIN", "")
+BRANCH_PREFIX = CONFIG["BRANCH_PREFIX"]
+PREFIX = CONFIG["TICKET_PREFIX"].upper()
+BASE_BRANCH = CONFIG["BASE_BRANCH"]
+KEY = re.escape(PREFIX)
+RECENT_DAYS = 14
+OWNER_LINE = re.compile(r"^\W*(fixes|closes|resolves|part of)\b", re.I)
+
+
+def run(args):
+    return subprocess.run(args, capture_output=True, text=True)
+
+
+def load_json(args):
+    result = run(args)
+    if result.returncode != 0:
+        sys.exit("match-prs: " + result.stderr.strip())
+    return json.loads(result.stdout)
+
+
+def numbers_in_title(title):
+    head = title.split(":")[0]
+    if not re.match(r"\s*" + KEY + r"-\d", head, re.I):
+        return set(re.findall(KEY + r"-(\d+)", title, re.I))
+    return set(re.findall(r"\d{3,}", head)) | set(re.findall(KEY + r"-(\d+)", title, re.I))
+
+
+def numbers_in_branch(branch):
+    found = set()
+    for group in re.findall(KEY + r"-(\d+(?:-\d{3,})*)", branch, re.I):
+        found.update(group.split("-"))
+    return found
+
+
+def numbers_in_body(body):
+    found = set()
+    for line in (body or "").splitlines():
+        if OWNER_LINE.match(line):
+            found.update(re.findall(KEY + r"-(\d+)", line, re.I))
+    return found
+
+
+def owned_numbers(pr):
+    return numbers_in_title(pr["title"]) | numbers_in_branch(pr["headRefName"]) | numbers_in_body(pr.get("body"))
+
+
+def find_open_prs(number, prs, authors):
+    rows = []
+    for pr in prs:
+        if authors and pr["author"]["login"] not in authors:
+            continue
+        if number in owned_numbers(pr):
+            state = "draft" if pr.get("isDraft") else "ready"
+            rows.append("#%d %s %s %s" % (pr["number"], pr["author"]["login"], state, pr["headRefName"]))
+    return rows
+
+
+def read_branches():
+    rows = run(["git", "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(committerdate:unix)"])
+    return [line.split("\t") for line in rows.stdout.splitlines()]
+
+
+def read_worktrees():
+    by_branch, path = {}, None
+    for line in run(["git", "worktree", "list", "--porcelain"]).stdout.splitlines():
+        if line.startswith("worktree "):
+            path = line[9:]
+        if line.startswith("branch refs/heads/"):
+            by_branch[line[18:]] = path
+    return by_branch
+
+
+def is_unfinished(tip, committed, branch, past_prs, open_heads):
+    if branch in open_heads or time.time() - committed > RECENT_DAYS * 86400:
+        return False
+    if run(["git", "merge-base", "--is-ancestor", tip, "origin/" + BASE_BRANCH]).returncode == 0:
+        return False
+    return all(committed > ended for ended in past_prs.get(branch, []))
+
+
+def to_seconds(text):
+    return time.mktime(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+
+
+def find_free_branch(number, taken):
+    base = "%s/%s-%s" % (BRANCH_PREFIX, PREFIX, number)
+    if base not in taken:
+        return base
+    versions = [int(m.group(1)) for m in (re.match(re.escape(base) + r"-v(\d+)$", name) for name in taken) if m]
+    return "%s-v%d" % (base, max(versions + [1]) + 1)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(prog="match-prs")
+    parser.add_argument("keys", nargs="+")
+    parser.add_argument("--authors", choices=["all", "me", "me-bot"], default="all")
+    parser.add_argument("--prs-file")
+    parser.add_argument("--local", action="store_true")
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    authors = {"all": None, "me": {ME}, "me-bot": {ME, BOT} - {""}}[args.authors]
+    if args.prs_file:
+        with open(args.prs_file) as source:
+            prs = json.load(source)
+    else:
+        prs = load_json(["gh", "pr", "list", "--state", "open", "--limit", "500", "--json",
+                         "number,title,headRefName,body,author,isDraft"])
+    branches, worktrees, past_prs, taken = [], {}, {}, set()
+    if args.local:
+        branches = read_branches()
+        worktrees = read_worktrees()
+        closed = load_json(["gh", "pr", "list", "--state", "closed", "--author", "@me", "--limit", "1000",
+                            "--json", "headRefName,closedAt"])
+        for pr in closed:
+            past_prs.setdefault(pr["headRefName"], []).append(to_seconds(pr["closedAt"]))
+        remote = run(["git", "ls-remote", "--heads", "origin", BRANCH_PREFIX + "/*"]).stdout.splitlines()
+        taken = {name for name, _, _ in branches} | {line.split("refs/heads/")[1] for line in remote}
+    open_heads = {pr["headRefName"] for pr in prs}
+    for key in args.keys:
+        number = re.sub(r"\D", "", key)
+        fields = [PREFIX + "-" + number, "open_pr=" + ("; ".join(find_open_prs(number, prs, authors)) or "none")]
+
+        if args.local:
+            mine = [row for row in branches if number in numbers_in_branch(row[0])]
+            unfinished = [name for name, tip, committed in mine
+                          if is_unfinished(tip, int(committed), name, past_prs, open_heads)]
+            places = [worktrees[name] for name in unfinished if name in worktrees]
+            fields.append("unfinished=" + (", ".join(unfinished) or "none"))
+            fields.append("worktree=" + (", ".join(places) or "none"))
+            fields.append("free_branch=" + find_free_branch(number, taken))
+        print("\t".join(fields))
+
+
+if __name__ == "__main__":
+    main()

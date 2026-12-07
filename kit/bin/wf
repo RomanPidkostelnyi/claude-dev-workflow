@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+import argparse
+import fcntl
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+from wfconfig import CONFIG, ROOT
+
+STATE = os.path.join(ROOT, "state")
+CLAIMS = os.path.join(STATE, "claims.json")
+SLOT_COUNTS = {"heavy": 4, "e2e": 1, "fetch": 1}
+PORT_PAIRS = [(3170 + 10 * i, 3171 + 10 * i) for i in range(8)]
+BASE_BRANCH = CONFIG["BASE_BRANCH"]
+TICKET_PREFIX = CONFIG["TICKET_PREFIX"].upper() + "-"
+REPO_PATHS = {
+    "app": CONFIG.get("APP_REPO_DIR", ""),
+    "specs": CONFIG.get("SPECS_DIR", ""),
+    "backend": CONFIG.get("BACKEND_DIR", ""),
+}
+REPOS = {name: path for name, path in REPO_PATHS.items() if path}
+EXIT_TAKEN = 3
+SYNC_MAX_AGE_SECONDS = 600
+
+
+def run(args, cwd=None):
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+
+
+def describe_process(pid):
+    result = run(["ps", "-o", "ppid=,lstart=,comm=", "-p", str(pid)])
+    parts = result.stdout.split()
+    if len(parts) < 7:
+        return None
+    return {"ppid": int(parts[0]), "started": " ".join(parts[1:6]), "command": " ".join(parts[6:])}
+
+
+def find_session():
+    forced = os.environ.get("WF_SESSION_PID")
+    if forced:
+        info = describe_process(int(forced))
+        return {"pid": int(forced), "started": info["started"] if info else "unknown"}
+    pid = os.getppid()
+    while pid > 1:
+        info = describe_process(pid)
+        if info is None:
+            break
+        if os.path.basename(info["command"]) == "claude":
+            return {"pid": pid, "started": info["started"]}
+        pid = info["ppid"]
+    sys.exit("wf: no claude session found above this process")
+
+
+def is_alive(claim):
+    info = describe_process(claim["pid"])
+    return info is not None and info["started"] == claim["started"]
+
+
+class Registry:
+    def __enter__(self):
+        os.makedirs(STATE, exist_ok=True)
+        self.lock = open(CLAIMS + ".lock", "w")
+        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        self.claims = []
+        if os.path.exists(CLAIMS):
+            with open(CLAIMS) as source:
+                self.claims = json.load(source)
+        return self
+
+    def save(self):
+        temporary = CLAIMS + ".tmp"
+        with open(temporary, "w") as target:
+            json.dump(self.claims, target, indent=1)
+        os.replace(temporary, CLAIMS)
+
+    def __exit__(self, *_):
+        self.lock.close()
+
+
+def find_unsaved_work(claim):
+    reasons = []
+    folder = claim["folder"]
+    branch = claim.get("branch")
+    if not os.path.isdir(folder):
+        return reasons
+    current = run(["git", "branch", "--show-current"], folder).stdout.strip()
+    if branch and current == branch and run(["git", "status", "--porcelain"], folder).stdout.strip():
+        reasons.append("unsaved changes in " + folder)
+    if branch and run(["git", "rev-parse", "--verify", "-q", "refs/heads/" + branch], folder).returncode == 0:
+        count = run(["git", "rev-list", "--count", branch, "--not", "--remotes"], folder).stdout.strip()
+        if count not in ("", "0"):
+            reasons.append(count + " unpushed commits on " + branch)
+    return reasons
+
+
+def keys_of(claim):
+    keys = set(claim.get("tickets", []))
+    if claim.get("branch"):
+        keys.add("branch:" + claim["branch"])
+    if claim.get("ports"):
+        keys.add("ports:%d" % claim["ports"][0])
+    return keys
+
+
+def label(claim):
+    state = "live" if is_alive(claim) else "ended"
+    what = ", ".join(sorted(keys_of(claim))) or "nothing"
+    return "%s | %s | %s | %s | pid %d %s" % (claim["run"], what, claim["folder"], claim["since"], claim["pid"], state)
+
+
+def new_claim(args):
+    session = find_session()
+    return {
+        "run": args.run,
+        "pid": session["pid"],
+        "started": session["started"],
+        "folder": os.path.abspath(getattr(args, "folder", None) or os.getcwd()),
+        "since": time.strftime("%Y-%m-%d %H:%M"),
+    }
+
+
+def split_list(text):
+    return [part.strip() for part in (text or "").replace(",", " ").split() if part.strip()]
+
+
+def take(args):
+    wanted = new_claim(args)
+    wanted["tickets"] = [ticket.upper() for ticket in split_list(args.tickets)]
+    if args.branch:
+        wanted["branch"] = args.branch
+    if not keys_of(wanted):
+        sys.exit("wf: give --tickets or --branch")
+    with Registry() as registry:
+        kept, blocked = [], []
+        for claim in registry.claims:
+            if not keys_of(claim) & keys_of(wanted):
+                kept.append(claim)
+                continue
+            if is_alive(claim):
+                blocked.append("taken: " + label(claim))
+                kept.append(claim)
+                continue
+            unsaved = find_unsaved_work(claim)
+            if unsaved:
+                blocked.append("ended, but has " + "; ".join(unsaved) + ": " + label(claim))
+                kept.append(claim)
+        if blocked:
+            print("\n".join(blocked))
+            sys.exit(EXIT_TAKEN)
+        registry.claims = kept + [wanted]
+        registry.save()
+    print("claimed: " + label(wanted))
+
+
+def is_port_busy(port):
+    return run(["lsof", "-nP", "-iTCP:%d" % port, "-sTCP:LISTEN"]).returncode == 0
+
+
+def ports(args):
+    wanted = new_claim(args)
+    with Registry() as registry:
+        held = {claim["ports"][0] for claim in registry.claims if claim.get("ports") and is_alive(claim)}
+        for pair in PORT_PAIRS:
+            if pair[0] in held or is_port_busy(pair[0]) or is_port_busy(pair[1]):
+                continue
+            wanted["ports"] = list(pair)
+            registry.claims = [c for c in registry.claims if not (c.get("ports") and c["ports"][0] == pair[0])]
+            registry.claims.append(wanted)
+            registry.save()
+            print("%d %d" % pair)
+            return
+    print("no free port pair")
+    sys.exit(EXIT_TAKEN)
+
+
+def release(args):
+    tickets = {ticket.upper() for ticket in split_list(args.tickets)}
+    with Registry() as registry:
+        kept, dropped = [], []
+        for claim in registry.claims:
+            is_match = claim["run"] == args.run
+            if args.branch:
+                is_match = is_match and claim.get("branch") == args.branch
+            if tickets:
+                is_match = is_match and bool(tickets & set(claim.get("tickets", [])))
+            if args.ports:
+                is_match = is_match and bool(claim.get("ports"))
+            (dropped if is_match else kept).append(claim)
+        registry.claims = kept
+        registry.save()
+    print("released: %d" % len(dropped))
+
+
+def check(args):
+    wanted = set()
+    for key in args.keys:
+        wanted.add(key.upper() if key.upper().startswith(TICKET_PREFIX) else "branch:" + key)
+    with Registry() as registry:
+        hits = [claim for claim in registry.claims if keys_of(claim) & wanted]
+    if not hits:
+        print("free")
+        return
+    print("\n".join(label(claim) for claim in hits))
+    sys.exit(EXIT_TAKEN)
+
+
+def list_claims(_args):
+    with Registry() as registry:
+        claims = registry.claims
+    if not claims:
+        print("no claims")
+    for claim in claims:
+        extra = "" if is_alive(claim) else " | " + ("; ".join(find_unsaved_work(claim)) or "nothing unsaved")
+        print(label(claim) + extra)
+
+
+def acquire_slot(name, wait_seconds):
+    os.makedirs(STATE, exist_ok=True)
+    deadline = time.time() + wait_seconds
+    while True:
+        for index in range(SLOT_COUNTS[name]):
+            handle = open(os.path.join(STATE, "slot-%s-%d.lock" % (name, index)), "w")
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return handle
+            except BlockingIOError:
+                handle.close()
+        if time.time() >= deadline:
+            return None
+        time.sleep(1)
+
+
+def slot(args):
+    command = args.job
+    if not command:
+        sys.exit("wf: give a command after --")
+    handle = acquire_slot(args.name, args.wait)
+    if handle is None:
+        print("wf: no free %s slot" % args.name, file=sys.stderr)
+        sys.exit(EXIT_TAKEN)
+    child = subprocess.Popen(command, start_new_session=True)
+
+    def stop_child(signum, _frame):
+        try:
+            os.killpg(child.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        sys.exit(128 + signum)
+
+    signal.signal(signal.SIGTERM, stop_child)
+    signal.signal(signal.SIGINT, stop_child)
+    sys.exit(child.wait())
+
+
+def sync(args):
+    record_path = os.path.join(STATE, "sync.json")
+    handle = acquire_slot("fetch", 300)
+    if handle is None:
+        print("wf: another fetch did not end", file=sys.stderr)
+        sys.exit(EXIT_TAKEN)
+    record = {}
+    if os.path.exists(record_path):
+        with open(record_path) as source:
+            record = json.load(source)
+    is_stale = time.time() - record.get("time", 0) > SYNC_MAX_AGE_SECONDS
+    is_incomplete = any(name not in record for name in REPOS)
+    if args.force or is_stale or is_incomplete:
+        for name, path in REPOS.items():
+            result = run(["git", "-C", path, "fetch", "-q", "origin", BASE_BRANCH])
+            if result.returncode != 0:
+                print("wf: fetch of %s failed: %s" % (name, result.stderr.strip()), file=sys.stderr)
+                sys.exit(1)
+        record = {"time": time.time()}
+        for name, path in REPOS.items():
+            record[name] = run(["git", "-C", path, "rev-parse", "origin/" + BASE_BRANCH]).stdout.strip()
+        with open(record_path + ".tmp", "w") as target:
+            json.dump(record, target)
+        os.replace(record_path + ".tmp", record_path)
+    for name, path in REPOS.items():
+        print("%s\t%s\t%s" % (name, record[name][:12], path))
+
+
+def need(args):
+    path = os.path.join(ROOT, "needs-you.md")
+    folder = os.path.basename(os.getcwd())
+    with open(path, "a") as target:
+        fcntl.flock(target, fcntl.LOCK_EX)
+        target.write("- [ ] %s **%s**: %s\n" % (time.strftime("%Y-%m-%d %H:%M"), folder, args.text))
+    script = 'on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv) sound name "Glass"\nend run'
+    if shutil.which("osascript"):
+        subprocess.run(["osascript", "-e", script, args.text, "Claude needs you: " + folder], capture_output=True)
+
+    print("noted in " + path)
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="wf")
+    commands = parser.add_subparsers(dest="command_name", required=True)
+
+    take_parser = commands.add_parser("take")
+    take_parser.add_argument("run")
+    take_parser.add_argument("--tickets")
+    take_parser.add_argument("--branch")
+    take_parser.add_argument("--folder")
+    take_parser.set_defaults(action=take)
+
+    ports_parser = commands.add_parser("ports")
+    ports_parser.add_argument("run")
+    ports_parser.set_defaults(action=ports)
+
+    release_parser = commands.add_parser("release")
+    release_parser.add_argument("run")
+    release_parser.add_argument("--tickets")
+    release_parser.add_argument("--branch")
+    release_parser.add_argument("--ports", action="store_true")
+    release_parser.set_defaults(action=release)
+
+    check_parser = commands.add_parser("check")
+    check_parser.add_argument("keys", nargs="+")
+    check_parser.set_defaults(action=check)
+
+    commands.add_parser("list").set_defaults(action=list_claims)
+
+    slot_parser = commands.add_parser("slot")
+    slot_parser.add_argument("name", choices=sorted(SLOT_COUNTS))
+    slot_parser.add_argument("--wait", type=int, default=540)
+    slot_parser.set_defaults(action=slot)
+
+    sync_parser = commands.add_parser("sync")
+    sync_parser.add_argument("--force", action="store_true")
+    sync_parser.set_defaults(action=sync)
+
+    need_parser = commands.add_parser("need")
+    need_parser.add_argument("text")
+    need_parser.set_defaults(action=need)
+    return parser
+
+
+def main():
+    words = sys.argv[1:]
+    job = []
+    if "--" in words:
+        cut = words.index("--")
+        words, job = words[:cut], words[cut + 1:]
+    args = build_parser().parse_args(words)
+    args.job = job
+    args.action(args)
+
+
+if __name__ == "__main__":
+    main()

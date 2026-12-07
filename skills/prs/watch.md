@@ -1,0 +1,27 @@
+# Watch
+
+1. Say in one line that the watch starts, and which PRs are open.
+2. Start this in the background (Bash, `run_in_background: true`) from the repository folder:
+
+   ```bash
+   ~/.claude-dev-workflow/bin/watch-prs wait --minutes 30
+   ```
+
+   It checks now and then every 30 minutes. It uses no tokens and ends only when a PR has something
+   new. Do not poll it and do not schedule other wake-ups.
+3. When it ends, each line is `#<n>`, `run` or `list`, the branch, what is new, and the people who
+   wrote.
+   - `run`: do `resolve.md` for these PR numbers together.
+   - `list`: the PR had 2 bot rounds. Do not fix. Put it in the report under "Bot comments left"
+     and run `watch-prs ack <n>`.
+4. After `resolve.md`, run `watch-prs ack <n> --until <start time of the collection>` for **each**
+   PR of the wake-up, also the skipped ones and the ones with Decision, Too big or No action. Then
+   they start nothing again. Exceptions: a PR that was taken by another terminal, has local work, or
+   whose push was rejected. Do not acknowledge these. Name them, and add `--later` to the next
+   start, so that the next check is 30 minutes later.
+5. If something needs the user, run `wf need "PR #<n>: <question>"`.
+6. Start step 2 again. Print one short table per wake-up, not the full report.
+
+Rules: a conflict or a failed build starts one run for each head commit. Never merge the base
+branch only because it moved. If three wake-ups in a row change nothing, stop the watch and say
+why. The user stops it with "stop watching" or by closing the session.

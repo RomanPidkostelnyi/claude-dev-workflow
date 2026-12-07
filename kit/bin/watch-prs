@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+
+from wfconfig import CONFIG, ROOT, split_names
+
+STORE = os.path.join(ROOT, "state", "watch.json")
+BOTS = split_names(CONFIG.get("QA_BOT_LOGIN", ""))
+BOT_STATUS_HEADING = CONFIG.get("QA_BOT_STATUS_HEADING", "")
+MAX_BOT_ROUNDS = 2
+IGNORED_CHECKS = split_names(CONFIG.get("IGNORED_CHECKS", ""))
+FAILED = {"FAILURE", "ERROR", "TIMED_OUT"}
+QUERY = """query($search: String!) {
+  viewer { login }
+  search(query: $search, type: ISSUE, first: 50) {
+    nodes { ... on PullRequest {
+      number isDraft headRefName headRefOid mergeable
+      commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 50) { nodes {
+        __typename
+        ... on StatusContext { context state }
+        ... on CheckRun { name conclusion }
+      } } } } } }
+      reviewThreads(last: 60) { nodes { id isResolved comments(last: 1) { nodes { url createdAt author { login } } } } }
+      reviews(last: 20) { nodes { url body createdAt author { login } } }
+      comments(last: 20) { nodes { url body createdAt author { login } } }
+    } }
+  }
+}"""
+
+
+def fetch_prs():
+    repo = subprocess.run(["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
+                          capture_output=True, text=True)
+    if repo.returncode != 0:
+        raise RuntimeError(repo.stderr.strip())
+    search = "repo:%s is:pr is:open author:@me" % repo.stdout.strip()
+    result = subprocess.run(["gh", "api", "graphql", "-f", "query=" + QUERY, "-f", "search=" + search],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip())
+    return json.loads(result.stdout)["data"]
+
+
+def author_of(node):
+    return (node.get("author") or {}).get("login", "ghost")
+
+
+def failed_checks(pr):
+    commits = pr["commits"]["nodes"]
+    rollup = commits[0]["commit"]["statusCheckRollup"] if commits else None
+    names = set()
+    for node in (rollup or {}).get("contexts", {}).get("nodes", []):
+        name = node.get("context") or node.get("name")
+        state = node.get("state") or node.get("conclusion")
+        if state in FAILED and name not in IGNORED_CHECKS:
+            names.add(name)
+    return sorted(names)
+
+
+def last_reply_of(pr, me):
+    nodes = pr["reviews"]["nodes"] + pr["comments"]["nodes"]
+    for thread in pr["reviewThreads"]["nodes"]:
+        nodes = nodes + thread["comments"]["nodes"]
+    return max([node["createdAt"] for node in nodes if author_of(node) == me] or [""])
+
+
+def items_of(pr, me, since, until="9999"):
+    items = {}
+    if not pr["isDraft"]:
+        for thread in pr["reviewThreads"]["nodes"]:
+            if thread["isResolved"] or not thread["comments"]["nodes"]:
+                continue
+            last = thread["comments"]["nodes"][0]
+            if author_of(last) != me and last["createdAt"] <= until:
+                items[last["url"]] = author_of(last)
+        for node in pr["reviews"]["nodes"] + pr["comments"]["nodes"]:
+            is_status = bool(BOT_STATUS_HEADING) and node["body"].startswith(BOT_STATUS_HEADING)
+
+            is_in_time = since < node["createdAt"] <= until
+            if node["body"] and author_of(node) != me and not is_status and is_in_time:
+                items[node["url"]] = author_of(node)
+    if pr["mergeable"] == "CONFLICTING":
+        items["conflict:" + pr["headRefOid"]] = "state"
+    for name in failed_checks(pr):
+        items["build:%s:%s" % (name, pr["headRefOid"])] = "state"
+    return items
+
+
+def load_store():
+    if not os.path.exists(STORE):
+        return {}
+    with open(STORE) as source:
+        return json.load(source)
+
+
+def save_store(store):
+    os.makedirs(os.path.dirname(STORE), exist_ok=True)
+    with open(STORE + ".tmp", "w") as target:
+        json.dump(store, target, indent=1)
+    os.replace(STORE + ".tmp", STORE)
+
+
+def is_person(author):
+    return author != "state" and author not in BOTS
+
+
+def find_news(data, store):
+    news = []
+    for pr in data["search"]["nodes"]:
+        me = data["viewer"]["login"]
+        known = store.get(str(pr["number"]))
+        record = known or {"seen": [], "bot_rounds": 0}
+        since = "" if known else last_reply_of(pr, me)
+        fresh = {url: who for url, who in items_of(pr, me, since).items() if url not in record["seen"]}
+        if not fresh:
+            continue
+        people = sorted({who for who in fresh.values() if is_person(who)})
+        is_listed_only = not people and record["bot_rounds"] >= MAX_BOT_ROUNDS
+        news.append({"number": pr["number"], "branch": pr["headRefName"], "draft": pr["isDraft"], "people": people,
+                     "items": sorted(fresh), "action": "list" if is_listed_only else "run"})
+    return news
+
+
+def print_news(news):
+    for entry in news:
+        kinds = []
+        for item in entry["items"]:
+            kinds.append(item.split(":")[0] if item.startswith(("conflict:", "build:")) else "comment")
+        counts = ", ".join("%s %d" % (kind, kinds.count(kind)) for kind in sorted(set(kinds)))
+        print("#%d\t%s\t%s\t%s\tpeople=%s" % (entry["number"], entry["action"], entry["branch"], counts,
+                                             ",".join(entry["people"]) or "none"))
+
+
+def acknowledge(numbers, news, store, all_items):
+    for entry in news:
+        entry["items"] = [item for item in entry["items"] if item in all_items[entry["number"]]]
+    news = [entry for entry in news if entry["items"]]
+    for number, items in all_items.items():
+        if numbers and number not in numbers:
+            continue
+        record = store.setdefault(str(number), {"seen": [], "bot_rounds": 0})
+        record["seen"] = sorted(set(record["seen"]) | set(items))
+    for entry in news:
+        if numbers and entry["number"] not in numbers:
+            continue
+        record = store.setdefault(str(entry["number"]), {"seen": [], "bot_rounds": 0})
+        record["seen"] = sorted(set(record["seen"]) | set(entry["items"]))
+        if entry["people"]:
+            record["bot_rounds"] = 0
+        elif entry["action"] == "run":
+            record["bot_rounds"] += 1
+    save_store(store)
+
+
+def collect_items(data, until):
+    me = data["viewer"]["login"]
+    return {pr["number"]: items_of(pr, me, "", until) for pr in data["search"]["nodes"]}
+
+
+def wait_for_news(minutes, is_once, is_later=False):
+    if is_later:
+        time.sleep(minutes * 60)
+    while True:
+        try:
+            data = fetch_prs()
+        except (RuntimeError, ValueError) as error:
+            print("watch-prs: " + str(error), file=sys.stderr)
+            if is_once:
+                sys.exit(1)
+            time.sleep(minutes * 60)
+            continue
+        news = find_news(data, load_store())
+        to_run = [entry for entry in news if entry["action"] == "run"]
+        if to_run or is_once:
+            return news, data
+        time.sleep(minutes * 60)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="watch-prs")
+    parser.add_argument("mode", choices=["wait", "once", "ack"])
+    parser.add_argument("numbers", nargs="*", type=int)
+    parser.add_argument("--minutes", type=float, default=30)
+    parser.add_argument("--later", action="store_true")
+    parser.add_argument("--until", default="9999")
+    parser.add_argument("--data-file")
+    args = parser.parse_args()
+    if args.data_file:
+        with open(args.data_file) as source:
+            data = json.load(source)
+        news = find_news(data, load_store())
+    else:
+        news, data = wait_for_news(args.minutes, args.mode != "wait", args.later)
+    if args.numbers:
+        news = [entry for entry in news if entry["number"] in args.numbers]
+    if args.mode == "ack":
+        acknowledge(set(args.numbers), news, load_store(), collect_items(data, args.until))
+        print("acknowledged: %d" % len(news))
+        return
+    print_news(news)
+    if not news:
+        print("nothing new")
+
+
+if __name__ == "__main__":
+    main()
