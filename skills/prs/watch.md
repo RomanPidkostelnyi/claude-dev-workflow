@@ -1,7 +1,8 @@
 # Watch
 
 1. Say in one line that the watch starts, and which PRs are open.
-2. Start this in the background (Bash, `run_in_background: true`) from the repository folder:
+2. Start this from the repository folder. Run it in the background when your tool wakes you up at
+   its end, else in the foreground ("Background wait" in `agents.md`):
 
    ```bash
    ~/.claude-dev-workflow/bin/watch-prs wait --minutes 30

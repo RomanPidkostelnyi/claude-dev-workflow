@@ -8,9 +8,9 @@ that another terminal tests now.
 
 ## 1. Prepare
 
-1. Load `mcp__playwright__browser_start_video` with `ToolSearch`. If the tool is not found, stop and
-   tell the user to start Claude Code again. `claude mcp get playwright` must show `--caps=devtools`
-   in the arguments.
+1. Check that the Playwright tool `browser_start_video` exists ("Tools that load late" in
+   `agents.md`). If it is missing, stop and tell the user to restart their tool with the Playwright
+   option `--caps=devtools` ("Browser video" in `agents.md`).
 2. List the PRs, oldest first:
 
    ```bash
@@ -41,10 +41,9 @@ steps for one PR at a time. Start the next tester only after the last one report
 testers share one browser, one worktree and one pair of ports.
 
 1. If `result.md` in the recordings folder has the `headRefOid` of the PR, skip the PR.
-2. Start a tester with the `Agent` tool: `subagent_type: general-purpose`, no isolation,
-   `description: Test PR #<n>`, and this prompt:
+2. Start a tester: a fresh agent in this folder, named `Test PR #<n>`, with this prompt:
 
-   > Read `~/.claude/skills/prs/test.md`, the section "PR tester agent", and follow it.
+   > Read `~/.claude-dev-workflow/skills/prs/test.md`, the section "PR tester agent", and follow it.
    > PR: #<n> `<title>`. Branch: `<branch>`. Head: `<headRefOid>`.
    > Worktree: `<check worktree>`. Server: `<server>`. Run: `<run>`. Specs: `<specs commit>`.
    > Recordings: `<recordings folder>`. Runner log: `<scratchpad>/pr-<n>-local-apps.log`.

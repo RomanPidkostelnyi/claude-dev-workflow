@@ -17,7 +17,7 @@
 
 4. **Other skills.** E2e tickets (summary starts with `E2E tests for`, or `{{E2E_TAG}}`) → "For
    /e2e". Tickets that match a "Hand-off rule" of `project.md` → the list of that skill.
-5. **Read.** `get_issue` for each ticket that stays (a `sonnet` agent for more than 8). Record the
+5. **Read.** `get_issue` for each ticket that stays (a reading agent for more than 8). Record the
    {{STAGE_FIELD}}. Drop resolved tickets. A ticket with an unresolved "depends on" is blocked: leave
    it out, do not change its {{STAGE_FIELD}}, list it under "{{STAGE_FIELD}} questions".
 6. **Waiting for QA.** If the newest commit on `{{BASE_BRANCH}}` that names the ticket is newer than

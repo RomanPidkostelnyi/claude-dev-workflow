@@ -24,7 +24,7 @@ Only one agent of a session uses the browser at a time. In one session, other un
    ```
 
 4. Before the start, check again that nobody listens on the pair, because a runner can kill
-   listeners. Wait up to 5 minutes with a Monitor until-loop until the ports listen. If an app does
+   listeners. Wait up to 5 minutes until the ports listen ("Background wait" in `agents.md`). If an app does
    not compile, read the log and go back to the fix.
 
 ## Log in
@@ -49,8 +49,9 @@ run `wf need` and ask the user to log in at once. Do the work that needs no brow
 
 ## Record (`--video`, `--returned`, `/prs --test`)
 
-1. Load `mcp__playwright__browser_start_video` first. If it is missing, the Playwright MCP started
-   without `--caps=devtools`: tell the user to restart it, and continue without video.
+1. Check that the Playwright tool `browser_start_video` exists ("Tools that load late" in
+   `agents.md`). If it is missing, the Playwright MCP started without `--caps=devtools`: tell the
+   user to restart it ("Browser video" in `agents.md`), and continue without video.
 2. Start: `browser_start_video` with `filename: ".playwright-mcp/<run>/{{TICKET_PREFIX}}-<n>.webm"`
    and the viewport as `size`. Then `browser_video_show_actions`.
 3. For each case: `browser_video_chapter` with the C-number as `title` and

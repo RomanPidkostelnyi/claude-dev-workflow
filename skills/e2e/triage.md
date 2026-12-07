@@ -50,7 +50,7 @@ Do these checks for each ticket, and give each test case one result.
    test on `origin/{{BASE_BRANCH}}`, and the YAML file.
 
    ```bash
-   bash ~/.claude/skills/e2e/check-ids.sh C101443 C101444
+   bash ~/.claude-dev-workflow/skills/e2e/check-ids.sh C101443 C101444
    ```
 
 4. **Check the linked tickets.** Call `search_issues` with the query `links: {{TICKET_PREFIX}}-<n>`
@@ -106,5 +106,5 @@ Use this format. Put the verdicts in the order of the table above.
 These results come from the source code only.
 ```
 
-Then ask which tickets to do, and stop. Ask in your reply, because `AskUserQuestion` shows a maximum
-of four options. Do not choose a default. Do not start until the user answers.
+Then ask which tickets to do, and stop. Ask in your reply, not with a multiple-choice question tool
+("Questions to the user" in `~/.claude-dev-workflow/docs/agents.md`). Do not choose a default. Do not start until the user answers.

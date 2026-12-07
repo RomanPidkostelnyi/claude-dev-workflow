@@ -5,7 +5,7 @@ description: Sort the user's {{TICKET_PREFIX}} tickets, write no code. Without a
 
 # Triage
 
-Read `~/.claude-dev-workflow/docs/rules.md` and `project.md` first. Commands `wf` and `match-prs`
+Read `~/.claude-dev-workflow/docs/rules.md`, `agents.md` and `project.md` first. Commands `wf` and `match-prs`
 are in `~/.claude-dev-workflow/bin/`.
 
 | Arguments | Follow |

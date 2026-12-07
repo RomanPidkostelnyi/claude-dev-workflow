@@ -7,7 +7,7 @@ backend must add and why (the spec link), and nothing about how.
 
 - If `/gaps` already ran in this conversation for the same tickets, reuse its result. Do not repeat
   the analysis.
-- Otherwise run the analysis of `/gaps` (Steps 1–4 of `~/.claude/skills/gaps/ticket.md`) and keep
+- Otherwise run the analysis of `/gaps` (Steps 1–4 of `~/.claude-dev-workflow/skills/gaps/ticket.md`) and keep
   only the 🟡 Partial and ❌ Missing rows. Do not print the full report.
 - No argument and no earlier analysis: ask for the ticket.
 

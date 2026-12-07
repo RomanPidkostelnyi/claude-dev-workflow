@@ -4,35 +4,34 @@ The main session claims, starts agents and ships nothing itself. Do not use the 
 session while a verifier works.
 
 1. Claim each unit before its fixer starts.
-2. **Fixer:** `Agent`, `general-purpose`, `isolation: worktree`, `description: Fix <unit>`:
+2. **Fixer:** a fresh agent in its own worktree (`agents.md`), named `Fix <unit>`:
 
    > Read `~/.claude-dev-workflow/docs/rules.md`, `project.md`, `cases.md`, `verify.md`, `ship.md`
-   > and the section "Fixer agent" in `~/.claude/skills/work/parallel.md`, and follow them. Unit:
+   > and the section "Fixer agent" in `~/.claude-dev-workflow/skills/work/parallel.md`, and follow them. Unit:
    > `<name>`. Branch: `<branch>`. Lead: `{{TICKET_PREFIX}}-<n>`. Tickets, failures and plan:
    > `<text>`. Specs `<commit>`, backend `<commit>`. Notes from the user: `<notes or none>`.
 
    At most N at once. A unit keeps its place until its PR or give-up. Write each agent ID in the run
    file.
 3. When a fixer reports `Ready for check`, start both, at the same time:
-   - **Reviewer:** the section "Reviewer agent" in `review.md`, no isolation. Give it the tickets,
+   - **Reviewer:** a fresh agent in this folder, with the section "Reviewer agent" in `review.md`. Give it the tickets,
      the failures, the test case list and the claimed results, not the reasons of the fixer.
-   - **Verifier:** put the unit in the browser queue. One verifier at a time. `general-purpose`, no
-     isolation, `cases.md` and `browser.md`, with the worktree, branch, commit, server, apps, run,
+   - **Verifier:** put the unit in the browser queue. One verifier at a time: a fresh agent in this
+     folder, with `cases.md` and `browser.md`, and with the worktree, branch, commit, server, apps, run,
      recording on or off, and the Check steps. It edits nothing and returns one row for each case.
    If it reports `Needs login`, its runner stays up: ask the user, run `wf need`, then send a
    message to continue.
-4. Send both results to the fixer with `SendMessage`: "Check of `<unit>`. Your worktree is `<path>`.
+4. Send both results to the fixer ("Message an agent" in `agents.md`): "Check of `<unit>`. Your worktree is `<path>`.
    Review: `<findings>`. Browser: `<rows>`. Follow 'After the check'."
 5. `Ready for recheck: …`: one more browser check for these rows only, then send the rows with
    "Follow 'Push and PR'". Never more than one recheck.
-6. After the PR: write the URL, release the claim, `git worktree remove --force <path>`, only for a
-   worktree of this run, after its push. Never force a locked one. Keep the worktree of a given-up
-   unit. At the end, delete empty `worktree-agent-<id>` branches of this run that have no own
-   commits.
+6. After the PR: write the URL, release the claim, and `git worktree remove --force <path>` after
+   its push, as "Own worktree" in `agents.md` says. Keep the worktree of a given-up unit.
 
 ## Fixer agent
 
-1. `pwd` is your worktree. Run everything there. `git checkout -b <branch> origin/{{BASE_BRANCH}}`.
+1. Your worktree is the path in the prompt, or else `pwd`. Run `cd <worktree>` and run everything
+   there. `git checkout -b <branch> origin/{{BASE_BRANCH}}`.
    In a heavy slot, run the "Setup" commands of `project.md`. If they fail, stop and report.
 2. Read the rules, the instruction file next to the code, the memory notes, and the earlier work:
    `git log origin/{{BASE_BRANCH}} -i --grep "{{TICKET_PREFIX}}-<n>"`, `git show`.

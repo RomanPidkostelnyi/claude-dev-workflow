@@ -58,10 +58,10 @@ Use only the summary and the {{FEATURE_FIELD}}. Do not read the tickets in this 
 
 ### 1.5 Read the tickets with triage agents
 
-Start one triage agent for each group. Send all of them in one message, so they run in parallel.
-Use `subagent_type: general-purpose` and `model: sonnet`, without isolation, and this prompt:
+Start one triage agent for each group, all at the same time, so that they run in parallel. Each is
+a reading agent (`agents.md`) in this folder, with this prompt:
 
-> Read `~/.claude-dev-workflow/docs/rules.md` and `~/.claude/skills/work/returned-agent.md`, and
+> Read `~/.claude-dev-workflow/docs/rules.md` and `~/.claude-dev-workflow/skills/work/returned-agent.md`, and
 > follow them. You are read-only. Specs `<commit>`, backend `<commit>`. Group: `<name>`. Tickets:
 > `{{TICKET_PREFIX}}-…`, `{{TICKET_PREFIX}}-…`. Excluded scenarios: `<C-numbers, or none>`.
 
@@ -155,7 +155,7 @@ Then ask in your reply:
 - which "Returned too soon" tickets to move to {{STAGE_TESTING}} with the proposed comment;
 - the server, if `--server` was not given and the verify comments do not agree.
 
-Do not use `AskUserQuestion`, because it shows a maximum of four options. Do not choose a default.
+Do not use a multiple-choice question tool ("Questions to the user" in `agents.md`). Do not choose a default.
 Do not start Part 2 until the user answers.
 
 ## Part 2 — Run
@@ -166,8 +166,9 @@ exclude, and the {{STAGE_TESTING}} moves that they name. Do not start a group wi
 1. Apply the exclusions and changes of the user. Update the run file.
 2. For each "Returned too soon" ticket that the user named: `add_issue_comment` with the proposed
    comment or the text of the user, then `update_issue` `{"{{STAGE_FIELD}}": "{{STAGE_TESTING}}"}`.
-3. Load `mcp__playwright__browser_start_video`. If it is missing, tell the user to restart Claude
-   Code, and ask if the run continues without video.
+3. Check that the Playwright tool `browser_start_video` exists ("Tools that load late" in
+   `agents.md`). If it is missing, tell the user to restart their tool with the Playwright option
+   `--caps=devtools`, and ask if the run continues without video.
 4. Lead of a group = the ticket with the most FE rows, desktop first. `wf sync`, then
    `match-prs --local` for the leads again: `free_branch` is the branch. Claim all tickets of the
    group together. Move them to {{STAGE_IN_PROGRESS}}.

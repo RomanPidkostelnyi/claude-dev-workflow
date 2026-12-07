@@ -5,7 +5,7 @@ description: Build one feature from its {{TICKET_PREFIX}} ticket, spec and Figma
 
 # Feature
 
-Read `~/.claude-dev-workflow/docs/rules.md`, `project.md`, `verify.md`, `review.md`, `cases.md`,
+Read `~/.claude-dev-workflow/docs/rules.md`, `agents.md`, `project.md`, `verify.md`, `review.md`, `cases.md`,
 `browser.md` and `ship.md` first. Commands `wf`, `match-prs` and `cases` are in
 `~/.claude-dev-workflow/bin/`.
 
@@ -21,14 +21,13 @@ approve a big plan.
 3. `get_issue` and all comments. Follow the links: backend half, mobile half, parent.
 4. The spec: read the linked page at the specs commit, and each spec that it links for a rule of
    this feature.
-5. Figma: load `figma:figma-design-to-code`, then `get_design_context` and a screenshot of each
-   linked node. List the frames: desktop, tablet, phone, empty, loading, error.
+5. Figma: get the design context and a screenshot of each linked node ("Figma" in `agents.md`). List the frames: desktop, tablet, phone, empty, loading, error.
 6. If the spec and Figma disagree, do the spec and report it. If two specs disagree, ask.
 
 ## 2. Find what exists
 
 Search by behaviour for screens, hooks, components and endpoints that do this already. For more
-than one area, use `Explore` agents with `model: sonnet`. Read the instruction file of each area
+than one area, use reading agents (`agents.md`). Read the instruction file of each area
 and the memory notes.
 
 Check the backend clone for each thing that the screen reads or writes: endpoint, field,
@@ -63,7 +62,7 @@ for the backend, the picked test cases and how each is proven, the risks, what i
 ## 6. Prove and ship
 
 1. `verify.md`, then the conflict check in `ship.md`.
-2. `review.md`: big features get `/code-review high` and the fresh agent.
+2. `review.md`: big features get the quick review at the high level and the fresh agent.
 3. `cases.md` and `browser.md`. Compare each screen with its Figma frame in a screenshot. `--video`
    records.
 4. `ship.md`. The PR has "How to test" steps for the user.

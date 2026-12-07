@@ -8,8 +8,8 @@ Read `~/.claude-dev-workflow/docs/rules.md` and `project.md`. These points are a
 
 - The ticket of the PR is in the branch name and the PR title. Read it with `get_issue`. The ticket
   and the spec that it links decide what the PR must do.
-- Do not run `git fetch` or `wf sync`. Do not write a memory note or a file in `.claude/`. Do not
-  change or create a tracker ticket.
+- Do not run `git fetch` or `wf sync`. Do not write a memory note or a file in the config folder of
+  a tool (`.claude/`, `.codex/`, `.agents/`, `.gemini/`). Do not change or create a tracker ticket.
 - Never rebase onto the base branch. Merge the base branch only when the prompt says
   `Merge base: yes`.
 - Replies and commit messages obey the writing rules of the repository instruction files. No bare
@@ -24,8 +24,8 @@ push, the replies and the resolved threads of this PR, so do not wait for a revi
 
 ### Setup
 
-1. Run `pwd`. This is your worktree. Write down the path, because your report needs it. Run every
-   command in this worktree. Do not touch other worktrees. Run each install, build, type check and
+1. If the prompt gives a worktree path, run `cd <path>`. Run `pwd`. This is your worktree. Write
+   down the path, because your report needs it. Run every command in this worktree. Do not touch other worktrees. Run each install, build, type check and
    unit test command inside `~/.claude-dev-workflow/bin/wf slot heavy -- …`.
 2. Run `git checkout --detach origin/<branch>`. Compare `git rev-parse HEAD` with `head` in the
    comments file. If they differ, use `origin/<branch>`, and say so in your report.
@@ -213,7 +213,7 @@ git commit -m "<title>" -m "<body>"
 
 Do not use `git add -A`. The title is `{{TICKET_PREFIX}}-<n>: <shared intent of the fixes, imperative>`.
 The body has one line for each fixed item: what was wrong, and what changed. End the message with
-the attribution trailer that your harness gives.
+the attribution trailer that your tool or your instructions give, if any.
 
 Do not push. Return the report below, and stop. The orchestrator sends you the review.
 

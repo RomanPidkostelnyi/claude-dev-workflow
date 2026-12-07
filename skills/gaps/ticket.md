@@ -76,7 +76,7 @@ curl -fsS <schema URL of project.md> -o <scratchpad>/published-schema.yaml
 Search that file for each path and field. Finally grep the frontend for existing usage of the
 generated client, so the report says what is already wired on the frontend.
 
-For a ticket with many requirements, split Step 4 across parallel `Explore` agents (one per
+For a ticket with many requirements, split Step 4 across parallel reading agents (one per
 requirement group), each told to return endpoint, fields, and `file:line` evidence.
 
 ## Step 5 — Report

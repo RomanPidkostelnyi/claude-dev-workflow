@@ -11,7 +11,7 @@
    - `origin/<branch>` has commits that HEAD does not have: `git pull --ff-only`. If that fails,
      stop and report.
 3. Write down `date -u +%Y-%m-%dT%H:%M:%SZ`. Collect:
-   `wf slot fetch -- bash ~/.claude/skills/prs/collect.sh <scratchpad>/pr-comments <n>`.
+   `wf slot fetch -- bash ~/.claude-dev-workflow/skills/prs/collect.sh <scratchpad>/pr-comments <n>`.
 4. Do the work of the "Fixer agent" in `briefs.md` yourself, in this folder and on this branch,
    without the `pwd` and detach steps. Merge the base branch only when the PR has conflicts or a
    failed build, or when the user asked for it.

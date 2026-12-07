@@ -5,7 +5,7 @@ description: Look after the user's open PRs. Default - resolve review comments, 
 
 # PRs
 
-Read `~/.claude-dev-workflow/docs/rules.md` and `project.md` first. Commands `wf`, `watch-prs`,
+Read `~/.claude-dev-workflow/docs/rules.md`, `agents.md` and `project.md` first. Commands `wf`, `watch-prs`,
 `match-prs` and `cases` are in `~/.claude-dev-workflow/bin/`.
 
 ## Mode

@@ -3,13 +3,16 @@
 Every skill and every agent of `/work`, `/feature`, `/prs`, `/e2e`, `/triage` and `/gaps` obeys
 these rules. The tools are in `~/.claude-dev-workflow/bin/`. The values of this setup are in
 `~/.claude-dev-workflow/config.env`, and the rules of the repository are in `project.md` next to
-this file.
+this file. `agents.md` next to this file says how to start agents, review and wait in your tool
+(Claude Code, Codex or Antigravity). Read it once at the start.
 
 ## Sources
 
-- Repository rules: the instruction files of the repository (`AGENTS.md`, `CLAUDE.md`) at the root
-  and next to the code, the files in `~/.claude/rules/`, and `project.md`.
-- The memory notes of the user: `{{MEMORY_DIR}}`. Find the notes of a ticket with
+- Repository rules: the instruction files of the repository (`AGENTS.md`, `CLAUDE.md`,
+  `GEMINI.md`) at the root and next to the code, your personal rules ("Personal rules" in
+  `agents.md`), and `project.md`.
+- The memory notes of the user: the folder `MEMORY_DIR` of `~/.claude-dev-workflow/config.env`.
+  If it is empty, there are no notes. Find the notes of a ticket with
   `grep -l "{{TICKET_PREFIX}}-<n>" <dir>/*.md`. A note holds the decisions of the user, and a
   decision wins over a QA scenario. A note shows one day, so confirm it in the code. Never name a
   memory note in a reply or a PR.
@@ -42,7 +45,8 @@ this file.
   "Never stage" list of `project.md` names.
 - Draft PRs only. Never mark a PR ready, approve or dismiss a review, or close a PR.
 - No bare `@login` in a comment. Keep each block of a PR body that a bot generates as it is.
-- End commits and PR bodies with the attribution lines that the harness gives.
+- End commits and PR bodies with the attribution lines that your tool or your instructions give,
+  if any.
 
 ## Terminals
 
@@ -63,11 +67,12 @@ this file.
   stays.
 - When you need the user, also run `wf need "<one short sentence>"`.
 
-## Models
+## Agents
 
-Reading, sorting, searching and triage agents: `model: sonnet`. Fixers, reviewers and verifiers:
-no `model`, so they use the model of the session. A reviewer is always a fresh
-`general-purpose` agent, never a fork, and never gets the reasons of the author.
+Reading, sorting, searching and triage agents are reading agents: they use a cheaper model. Fixers,
+reviewers and verifiers use the model of the session. A reviewer is always a fresh agent, never a
+fork or a clone of the session, and never gets the reasons of the author. If your tool has no
+subagents, follow "No subagents" in `agents.md`.
 
 ## Reports
 
@@ -88,8 +93,8 @@ change, and the user decides.
 The main session does this, also with the reports of its agents. Write down each problem that a
 rule in a skill file can prevent next time:
 
-- A reviewer finding that the author fixed. The reviewer can be an agent, `/code-review`, a bot or
-  a person.
+- A reviewer finding that the author fixed. The reviewer can be an agent, a review command, a bot
+  or a person.
 - A PR review comment that states a general rule.
 - A correction from the user in this session.
 - A check that failed for a cause that no skill file names: `verify.md`, the browser, the conflict
@@ -129,8 +134,8 @@ End the report with a **Skill updates** list. Leave it out when it is empty. Giv
 number and:
 
 - the pattern, how many times it showed, and the evidence links;
-- the file to change: a skill file in `~/.claude/skills/`, a shared doc in
-  `~/.claude-dev-workflow/docs/`, or `project.md`;
+- the file to change: a skill file, a shared doc in `~/.claude-dev-workflow/docs/`, or
+  `project.md`;
 - the exact lines to add or change, as a short diff in the style of that file.
 
 Then ask: "Apply which skill updates?". Change nothing before the user answers. Then edit only the
@@ -138,8 +143,8 @@ items that the user chose, and add one line for each answered item under `## Pat
 `Decided: <pattern> — applied in <file>` or `Decided: <pattern> — rejected`. `/gaps` and `/triage`
 can make these edits too, because a skill file is not code of the repository.
 
-The installed files are copies. Make each chosen change in the source too, so that the next install
-keeps it: `{{WORKFLOW_REPO_DIR}}/skills/<skill>/`, `{{WORKFLOW_REPO_DIR}}/kit/docs/` or
-`{{WORKFLOW_REPO_DIR}}/project.md`. The source files have placeholders in double braces where the
-installed files have the values of `config.env`. Keep these placeholders. Do not commit in the
-source: the user reviews and commits the change.
+The installed files are copies, one for each tool. Make each chosen change in the source in
+`{{WORKFLOW_REPO_DIR}}`: `skills/<skill>/`, `kit/docs/` or `project.md`. The source files have
+placeholders in double braces where the installed files have the values of `config.env`. Keep these
+placeholders. Then run `{{WORKFLOW_REPO_DIR}}/install.sh`. It updates the copies of every tool. Do
+not commit in the source: the user reviews and commits the change.

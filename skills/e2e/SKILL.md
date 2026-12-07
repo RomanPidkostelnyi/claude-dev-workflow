@@ -5,7 +5,8 @@ description: E2e tests for QA tickets ({{TICKET_PREFIX}} tickets with C-numbers,
 
 # E2e
 
-Read `~/.claude-dev-workflow/docs/rules.md` and the "E2e" section of `project.md` first.
+Read `~/.claude-dev-workflow/docs/rules.md`, `agents.md` and the "E2e" section of `project.md`
+first.
 `browser.md`, `accounts.md` and the local app rules do not apply: e2e uses the deployed server and
 the accounts that the "E2e" section of `project.md` names.
 

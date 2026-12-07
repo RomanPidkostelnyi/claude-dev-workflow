@@ -23,6 +23,7 @@ REPO_PATHS = {
     "backend": CONFIG.get("BACKEND_DIR", ""),
 }
 REPOS = {name: path for name, path in REPO_PATHS.items() if path}
+AGENT_PROCESS_NAMES = ("claude", "codex", "antigravity", "agy", "gemini")
 EXIT_TAKEN = 3
 SYNC_MAX_AGE_SECONDS = 600
 
@@ -39,20 +40,30 @@ def describe_process(pid):
     return {"ppid": int(parts[0]), "started": " ".join(parts[1:6]), "command": " ".join(parts[6:])}
 
 
+def is_agent_process(command):
+    return os.path.basename(command).lower().startswith(AGENT_PROCESS_NAMES)
+
+
 def find_session():
     forced = os.environ.get("WF_SESSION_PID")
     if forced:
         info = describe_process(int(forced))
         return {"pid": int(forced), "started": info["started"] if info else "unknown"}
     pid = os.getppid()
+    outermost = None
     while pid > 1:
         info = describe_process(pid)
         if info is None:
             break
-        if os.path.basename(info["command"]) == "claude":
-            return {"pid": pid, "started": info["started"]}
+        session = {"pid": pid, "started": info["started"]}
+        if is_agent_process(info["command"]):
+            return session
+        outermost = session
         pid = info["ppid"]
-    sys.exit("wf: no claude session found above this process")
+    if outermost is None:
+        sys.exit("wf: no session process found above this process")
+    return outermost
+
 
 
 def is_alive(claim):

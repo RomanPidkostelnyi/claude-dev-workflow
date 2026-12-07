@@ -5,7 +5,7 @@ description: Fix {{TICKET_PREFIX}} tickets and open draft PRs, fully autonomous.
 
 # Work
 
-Read `~/.claude-dev-workflow/docs/rules.md`, `project.md`, `verify.md`, `review.md`, `cases.md`,
+Read `~/.claude-dev-workflow/docs/rules.md`, `agents.md`, `project.md`, `verify.md`, `review.md`, `cases.md`,
 `browser.md` and `ship.md` before the first unit. Commands `wf`, `match-prs` and `cases` are in
 `~/.claude-dev-workflow/bin/`.
 

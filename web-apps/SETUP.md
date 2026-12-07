@@ -7,14 +7,15 @@ The result:
 
 - Three clones side by side: `web-apps`, `specs` and `platform`.
 - One worktree of `web-apps` for each terminal.
-- The YouTrack, Playwright and Figma MCP servers connected in Claude Code.
-- The skills in `~/.claude/skills/` and the kit in `~/.claude-dev-workflow/`.
+- The YouTrack, Playwright and Figma MCP servers connected in your tool: Claude Code, Codex or
+  Antigravity.
+- The skills in the skill folder of your tool, and the kit in `~/.claude-dev-workflow/`.
 
 ## 1. Tools
 
 | Tool | Check | Install |
 | --- | --- | --- |
-| Claude Code | `claude --version` | https://claude.com/claude-code |
+| Claude Code, Codex or Antigravity | `claude --version`, `codex --version`, or the Antigravity app | https://claude.com/claude-code, https://developers.openai.com/codex, https://antigravity.google |
 | GitHub CLI, logged in with access to `Welley-Social` | `gh auth status` | `brew install gh`, then `gh auth login` |
 | git, python3, perl | `git --version; python3 --version; perl -v` | Xcode command line tools |
 | jq | `jq --version` | `brew install jq` |
@@ -32,8 +33,8 @@ gh repo clone Welley-Social/specs
 gh repo clone Welley-Social/platform
 ```
 
-- `web-apps` is the main checkout. The skills copy `e2e/.env` from it, and Claude Code keeps your
-  memory notes under its path.
+- `web-apps` is the main checkout. The skills copy `e2e/.env` from it. Claude Code also keeps
+  your memory notes under its path.
 - `specs` holds the test cases in YAML files under `User Features/`. `platform` is the backend.
   The skills only run `git fetch` in these two clones and read `origin/develop`. Never work in them,
   and the skills never switch their branch.
@@ -55,49 +56,101 @@ Run `pnpm install` once in each worktree. The author uses Warp worktrees
 
 ## 3. Connect the MCP servers
 
-Add them with the user scope, so that every worktree has them. Restart Claude Code after a change.
+The skills need three MCP servers. They are the same in each tool. Only the format of the config
+differs.
 
-### YouTrack (needed by every skill except `/prs`)
+| Server | Needed for | Connection |
+| --- | --- | --- |
+| `youtrack` | every skill except `/prs` | `https://welley.youtrack.cloud/mcp`, header `Authorization: Bearer <your token>` |
+| `playwright` | browser checks and videos | `npx @playwright/mcp@latest --caps=devtools` |
+| `figma` | `/feature` and `/gaps` | `https://mcp.figma.com/mcp`, log in once |
 
-1. In YouTrack, open your profile, then **Account Security** → **New token**. Give it the YouTrack
-   scope and copy the token.
-2. Add the server:
+- **YouTrack token:** in YouTrack, open your profile, then **Account Security** → **New token**.
+  Give it the YouTrack scope and copy the token. Your YouTrack login (for example `jane.doe`) is on
+  the same profile page. You need it in step 5.
+- **Playwright:** `--caps=devtools` is needed for the video recording. Without it, the skills check
+  in the browser but record nothing. Optional: add `--secrets ~/.claude-dev-workflow/accounts.env`.
+  Then the skills can log in with the test accounts of step 6 without ever seeing a password.
+  Without it, you log in by hand once in each worktree when a skill asks. Playwright keeps one
+  browser profile for each folder, so the login stays.
+- Restart the tool, or start a new session, after a change of the MCP config.
 
-   ```bash
-   claude mcp add --transport http --scope user youtrack https://welley.youtrack.cloud/mcp \
-     --header "Authorization: Bearer <your token>"
-   ```
+### Claude Code
 
-3. Find your YouTrack login (for example `jane.doe`): it is on your profile page. You need it in
-   step 5.
-
-### Playwright (browser checks and videos)
+Add the servers with the user scope, so that every worktree has them:
 
 ```bash
+claude mcp add --transport http --scope user youtrack https://welley.youtrack.cloud/mcp \
+  --header "Authorization: Bearer <your token>"
 claude mcp add --scope user playwright -- npx @playwright/mcp@latest --caps=devtools
-```
-
-- `--caps=devtools` is needed for the video recording. Without it, the skills check in the browser
-  but record nothing. `claude mcp get playwright` must show it.
-- Optional: add `--secrets ~/.claude-dev-workflow/accounts.env` at the end. Then the skills can log
-  in with the test accounts of step 6 without ever seeing a password. Without it, you log in by hand
-  once in each worktree when a skill asks. Playwright keeps one browser profile for each folder, so
-  the login stays.
-
-### Figma (for `/feature` and `/gaps`)
-
-Install the Figma plugin in Claude Code (`/plugin`, then `figma@claude-plugins-official`), or add the
-server:
-
-```bash
 claude mcp add --transport http --scope user figma https://mcp.figma.com/mcp
 ```
 
-Then open `/mcp` in Claude Code and log in to Figma.
+Instead of the last line, you can install the Figma plugin (`/plugin`, then
+`figma@claude-plugins-official`). Then open `/mcp`, log in to Figma, and check that the three
+servers are connected.
 
-### Check
+### Codex
 
-In Claude Code, `/mcp` shows `youtrack`, `playwright` and `figma` as connected.
+Add this to `~/.codex/config.toml`. Change `<you>` to your user folder name.
+
+```toml
+[mcp_servers.youtrack]
+url = "https://welley.youtrack.cloud/mcp"
+bearer_token_env_var = "YOUTRACK_TOKEN"
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["@playwright/mcp@latest", "--caps=devtools"]
+
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+
+[sandbox_workspace_write]
+network_access = true
+writable_roots = [
+  "/Users/<you>/.claude-dev-workflow",
+  "/Users/<you>/Desktop/code_projects/web-apps",
+  "/Users/<you>/Desktop/code_projects/specs",
+  "/Users/<you>/Desktop/code_projects/platform",
+  "/Users/<you>/Desktop/qa-recordings",
+]
+```
+
+- Put the token in your shell profile: `export YOUTRACK_TOKEN="<your token>"`.
+- Run `codex mcp login figma` to log in to Figma, and `codex mcp list` to check the servers.
+- The sandbox lines let the skills fetch and push, write the claims, fetch the specs and platform
+  clones, write the commits of a worktree (they go into the `.git` folder of the main checkout) and
+  save the videos. Without them, `wf`, `git fetch` and `gh` fail in the default sandbox.
+
+### Antigravity
+
+Add the servers to `~/.gemini/config/mcp_config.json`, and make the file private with
+`chmod 600`, because it holds your token:
+
+```json
+{
+  "mcpServers": {
+    "youtrack": {
+      "serverUrl": "https://welley.youtrack.cloud/mcp",
+      "headers": { "Authorization": "Bearer <your token>" }
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--caps=devtools"]
+    },
+    "figma": {
+      "serverUrl": "https://mcp.figma.com/mcp"
+    }
+  }
+}
+```
+
+- Log in to Figma when Antigravity asks. If your version cannot log in to a remote server, leave
+  Figma out: `/feature` then works from the ticket and the spec, and reports that it could not read
+  the design.
+- In the agent settings, allow terminal commands for the workspace, or approve them when the agent
+  asks. The skills run many `git`, `gh` and `wf` commands.
 
 ## 4. Get the workflow repository
 
@@ -118,6 +171,8 @@ it if you follow the "Comments" rule of the root `AGENTS.md`.
 Replace the whole file with this. Change the lines marked `<…>` to your own values.
 
 ```bash
+AGENT_TOOLS="claude"
+
 GITHUB_LOGIN="<your GitHub login>"
 BRANCH_PREFIX="<your GitHub login>"
 
@@ -155,16 +210,17 @@ E2E_TESTS_DIR="e2e/tests/ui"
 DEFAULT_SERVER="test"
 USER_PORTS="3000 3001"
 RECORDINGS_DIR="~/Desktop/qa-recordings"
-MEMORY_DIR="~/.claude/projects/<memory folder>/memory"
+MEMORY_DIR="<Claude Code: ~/.claude/projects/<memory folder>/memory, else empty>"
 ```
 
 | Value | Where it comes from |
 | --- | --- |
+| `AGENT_TOOLS` | The tools that you use, space separated: `claude`, `codex`, `antigravity`. For example `"claude codex"`. The install puts the skills in the skill folder of each one. |
 | `GITHUB_LOGIN`, `BRANCH_PREFIX` | Your GitHub login. The team names branches `<login>/WLSY-<n>`. |
 | `TRACKER_LOGIN` | Your YouTrack login from step 3. The `for:` queries find your tickets with it. |
 | `APP_REPO_DIR`, `SPECS_DIR`, `BACKEND_DIR` | The paths of step 2. |
 | `USER_PORTS` | The ports of your own `pnpm run local-apps`. The skills never touch them and take their own pairs from 3170. |
-| `MEMORY_DIR` | The path of the main checkout with each character that is not a letter or a digit changed to `-`. For `/Users/jdoe/Desktop/code_projects/web-apps`, the folder is `-Users-jdoe-Desktop-code-projects-web-apps`. Run `ls ~/.claude/projects/` after your first Claude Code session in `web-apps` to see it. |
+| `MEMORY_DIR` | Claude Code only. Leave it empty for Codex and Antigravity. The folder is the path of the main checkout with each character that is not a letter or a digit changed to `-`. For `/Users/jdoe/Desktop/code_projects/web-apps`, the folder is `-Users-jdoe-Desktop-code-projects-web-apps`. Run `ls ~/.claude/projects/` after your first Claude Code session in `web-apps` to see it. |
 | `IGNORED_CHECKS` | The `platform dependency` check waits for a platform PR. A merge of `develop` cannot fix it, so `/prs` does not merge for it. |
 
 The other values are the same for everybody in the team.
@@ -218,12 +274,12 @@ bash ~/.claude-dev-workflow/tests/test_wf.sh
 - `cases page` prints test cases such as `C106720`, and says how many iOS or Android cases it hid.
 - The two test files end with `failed 0`.
 
-Then open Claude Code in a worktree and run `/triage`. It only reads, so it is a safe first run. It
+Then open your tool in a worktree and run `/triage` (in Codex: `$triage`). It only reads, so it is a safe first run. It
 must list your To Do tickets in batches.
 
 ## 9. Daily use
 
-A typical day with five terminals, each in its own worktree:
+A typical day with five terminals, each in its own worktree. In Codex, type `$` instead of `/`:
 
 | Terminal | Command |
 | --- | --- |

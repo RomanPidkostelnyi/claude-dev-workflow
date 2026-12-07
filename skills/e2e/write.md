@@ -353,7 +353,7 @@ start at item 5.
     change the other fields or the tags of the source ticket.
 12. Report the PR link and the ticket links.
 
-If the harness refuses a tracker call, do not try another path. If it refuses `create_issue`, write
+If your tool refuses a tracker call, do not try another path. If it refuses `create_issue`, write
 "a follow-up ticket" in the PR body and in the status section, and continue with the PR. Do not add
 the comment until the follow-up ticket exists. Give the user the texts that you could not send.
 

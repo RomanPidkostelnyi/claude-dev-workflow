@@ -1,6 +1,8 @@
 # Claude dev workflow
 
-Six [Claude Code](https://claude.com/claude-code) skills that take tracker tickets to draft PRs and
+Six agent skills for [Claude Code](https://claude.com/claude-code),
+[Codex](https://developers.openai.com/codex) and [Antigravity](https://antigravity.google) that take
+tracker tickets to draft PRs and
 look after the PRs afterwards. Each one checks its work against the spec, reviews it with a fresh
 agent and checks it in the browser. A small shared kit of rules and tools keeps several terminals
 from stepping on each other.
@@ -13,6 +15,11 @@ from stepping on each other.
 | `/gaps` | Read-only. Lists what the backend or the design still has to add for a ticket or a PR, with evidence from the backend clone and quotes from the spec. |
 | `/triage` | Read-only report of your todo stage: batches, big tickets, tickets waiting for QA. `developing` moves in-progress tickets without a PR back to the todo stage. |
 | `/e2e` | Writes Playwright e2e tests for QA tickets whose test cases have IDs, runs them on the test server, opens a draft PR, and files a follow-up ticket for the cases that cannot have a test yet. |
+
+The skills use the open `SKILL.md` format, so the same files work in the three tools. Start a skill
+with `/work` in Claude Code and Antigravity, and with `$work` in Codex. The places where the tools
+differ (subagents, worktrees, reviews, background jobs) are described once in
+[`kit/docs/agents.md`](kit/docs/agents.md).
 
 ## A day with several terminals
 
@@ -110,8 +117,8 @@ For each PR:
 
 `--watch` stays cheap:
 
-- A small script checks GitHub every 30 minutes without Claude, so a quiet check uses no tokens.
-- Claude wakes up only for a new comment, a new conflict or a new failed build.
+- A small script checks GitHub every 30 minutes without the agent, so a quiet check uses no tokens.
+- The agent wakes up only for a new comment, a new conflict or a new failed build.
 - Comments from people always start a run. After 2 rounds of bot comments on a PR, new bot comments
   are only listed.
 - Items that wait for your decision are remembered, so they do not start a run again.
@@ -231,10 +238,10 @@ The skills learn from their runs, but they never change themselves without you. 
    ```
 
 4. **Decide.** Nothing changes until you answer. The skill then edits only the proposals that you
-   chose, in the installed file and in the same file of this repository (the installer records
-   where your clone is). It keeps the placeholders in double braces in the repository files. It
-   does not commit: you review the diff in your clone and commit it. Then it writes one line for
-   each answer under `## Patterns`:
+   chose, in the files of your clone of this repository (the installer records where your clone
+   is). It keeps the placeholders in double braces. Then it runs `install.sh`, which updates the
+   installed copies for every tool. It does not commit: you review the diff in your clone and
+   commit it. Then it writes one line for each answer under `## Patterns`:
 
    ```markdown
    - Decided: a new explanatory comment in the code — applied in kit/docs/review.md
@@ -247,11 +254,15 @@ The skills learn from their runs, but they never change themselves without you. 
 ## How it fits together
 
 ```
-~/.claude/skills/<skill>/        the skills: SKILL.md plus the procedure files of each mode
+~/.claude/skills/<skill>/        the skills for Claude Code
+~/.agents/skills/<skill>/        the skills for Codex
+~/.gemini/config/skills/<skill>/ the skills for Antigravity
 ~/.claude-dev-workflow/
   config.env                     your values (written by install.sh)
+  skills/<skill>/                the shared copy that the skill files point to
   docs/                          shared rules that every skill reads
     rules.md                     sources, code, git, terminals, reports, skill updates
+    agents.md                    how each step works in Claude Code, Codex and Antigravity
     project.md                   the facts of your repository (your copy of project.example.md)
     verify.md review.md cases.md browser.md ship.md accounts.md
   bin/                           tools the skills call
@@ -273,7 +284,13 @@ The skills learn from their runs, but they never change themselves without you. 
 
 ## Requirements
 
-- Claude Code, `git`, the GitHub CLI `gh` (logged in), `python3`, `jq` and `perl`.
+- One or more of Claude Code, Codex and Antigravity. The skills work best with subagents: Claude
+  Code and Antigravity have them, and current Codex releases turn them on by default. Without
+  subagents, the skills do the work one step after the other ("No subagents" in
+  [`kit/docs/agents.md`](kit/docs/agents.md)).
+- The tool must be allowed to use the network and to write outside the session folder. In Codex,
+  this needs a change of the sandbox settings ("Sandbox and permissions" in `kit/docs/agents.md`).
+- `git`, the GitHub CLI `gh` (logged in), `python3`, `jq` and `perl`.
 - A [YouTrack](https://www.jetbrains.com/youtrack/) MCP server for the tracker calls
   (`search_issues`, `get_issue`, `update_issue`, `add_issue_comment`, `create_issue`,
   `link_issues`). The queries use the YouTrack search syntax. Another tracker needs changes in the
@@ -300,14 +317,25 @@ cp project.example.md project.md
 ./install.sh
 ```
 
-`install.sh` fills your values into the skill files and copies them to `~/.claude/skills/`. It copies
-the kit to `~/.claude-dev-workflow/`. It stops when a skill with the same name already exists. Use
-`./install.sh --force` to move the existing skill folders to `~/.claude-dev-workflow/backup/` and
-install over them. It keeps `runs/`, `state/` and `accounts.env`.
+`install.sh` fills your values into the skill files and copies them to the skill folder of each tool
+in `AGENT_TOOLS`:
 
-To change a skill, edit it in your clone and run `./install.sh --force` again. Accepted skill updates
-from a run go into the installed copy and into your clone, so commit them in your clone to keep them.
-Install from the clone that you want the updates to go to: the installer records its path.
+| Tool | Skill folder | Start a skill |
+| --- | --- | --- |
+| `claude` | `~/.claude/skills/` | `/work` |
+| `codex` | `~/.agents/skills/` | `$work` |
+| `antigravity` | `~/.gemini/config/skills/` | `/work` |
+
+It also copies the kit and a shared copy of the skills to `~/.claude-dev-workflow/`. It keeps
+`runs/`, `state/` and `accounts.env`.
+
+Run `./install.sh` again after each change: it replaces the skills that it installed before. It stops
+when a skill with the same name came from somewhere else. Then `./install.sh --force` moves that
+folder to `~/.claude-dev-workflow/backup/` and installs over it.
+
+To change a skill, edit it in your clone and run `./install.sh` again. Accepted skill updates from a
+run are made in your clone too, so commit them there to keep them. Install from the clone that you
+want the updates to go to: the installer records its path.
 
 ## Configuration: `config.env`
 
@@ -316,6 +344,7 @@ expanded.
 
 | Key | Meaning |
 | --- | --- |
+| `AGENT_TOOLS` | The tools to install for, space separated: `claude`, `codex`, `antigravity`. |
 | `GITHUB_LOGIN` | Your GitHub login. `match-prs` treats PRs of this login as yours. |
 | `BRANCH_PREFIX` | Branches are named `<prefix>/<TICKET_PREFIX>-<n>`. |
 | `APP_GITHUB` | `owner/name` of the app repository. |
@@ -339,7 +368,7 @@ expanded.
 | `DEFAULT_SERVER` | The server the local apps use when `--server` is not given. |
 | `USER_PORTS` | The ports your own dev server uses. The skills never touch them. |
 | `RECORDINGS_DIR` | Where the browser check videos and the `/prs --test` results go. |
-| `MEMORY_DIR` | The Claude Code memory folder of the app repository, where your decisions per ticket live. |
+| `MEMORY_DIR` | The Claude Code memory folder of the app repository, where your decisions per ticket live. Can be empty, for example in Codex and Antigravity. |
 
 ## Repository facts: `project.md`
 
@@ -397,5 +426,8 @@ kit.
 ## Uninstall
 
 ```bash
-rm -rf ~/.claude/skills/{work,feature,prs,gaps,triage,e2e} ~/.claude-dev-workflow
+for dir in ~/.claude/skills ~/.agents/skills ~/.gemini/config/skills; do
+  rm -rf "$dir"/{work,feature,prs,gaps,triage,e2e}
+done
+rm -rf ~/.claude-dev-workflow
 ```

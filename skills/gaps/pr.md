@@ -91,7 +91,7 @@ Result for each gap, one of:
 - **Exists** — drop it from the handoff. Tell the user in the short note after the report, with the
   evidence, because the frontend TODO is then out of date.
 
-For a PR with many gaps, check them in parallel `Explore` agents, one group each, and ask each agent
+For a PR with many gaps, check them in parallel reading agents, one group each, and ask each agent
 for the endpoint or field and the `file:line` evidence.
 
 ## Step 6 — Write the handoff

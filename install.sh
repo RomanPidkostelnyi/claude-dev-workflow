@@ -3,19 +3,20 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 WF_HOME="${WF_ROOT:-$HOME/.claude-dev-workflow}"
-SKILLS_HOME="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 SKILLS=(work feature prs gaps triage e2e)
 TOOLS=(wf match-prs watch-prs cases)
+MARKER=".installed-by-dev-workflow"
 REQUIRED=(
+  AGENT_TOOLS
   GITHUB_LOGIN BRANCH_PREFIX APP_GITHUB APP_REPO_DIR BASE_BRANCH SOURCE_DIRS
   TICKET_PREFIX TRACKER_URL TRACKER_LOGIN FEATURE_FIELD
   STAGE_FIELD STAGE_TODO STAGE_IN_PROGRESS STAGE_TESTING STAGE_BLOCKED
   QA_BOT_NAME QA_FAIL_TEXT E2E_TAG E2E_TESTS_DIR
-  DEFAULT_SERVER USER_PORTS RECORDINGS_DIR MEMORY_DIR
+  DEFAULT_SERVER USER_PORTS RECORDINGS_DIR
 )
 OPTIONAL=(
   SPECS_DIR SPECS_GITHUB SPECS_CASES_DIR BACKEND_DIR BACKEND_GITHUB
-  QA_BOT_LOGIN QA_BOT_STATUS_HEADING IGNORED_CHECKS
+  QA_BOT_LOGIN QA_BOT_STATUS_HEADING IGNORED_CHECKS MEMORY_DIR
 )
 PATH_VALUES=(APP_REPO_DIR SPECS_DIR BACKEND_DIR RECORDINGS_DIR MEMORY_DIR)
 
@@ -27,6 +28,21 @@ fi
 fail() {
   echo "install: $*" >&2
   exit 1
+}
+
+skills_dir_of() {
+  case "$1" in
+    claude) echo "$HOME/.claude/skills" ;;
+    codex) echo "$HOME/.agents/skills" ;;
+    antigravity) echo "$HOME/.gemini/config/skills" ;;
+  esac
+}
+
+check_agent_tools() {
+  local tool
+  for tool in $AGENT_TOOLS; do
+    [ -n "$(skills_dir_of "$tool")" ] || fail "unknown tool '$tool' in AGENT_TOOLS. Use claude, codex or antigravity"
+  done
 }
 
 load_config() {
@@ -47,14 +63,31 @@ load_config() {
     value=${!name}
     export "$name=${value/#\~/$HOME}"
   done
+  check_agent_tools
+}
+
+list_targets() {
+  echo "kit $WF_HOME/skills"
+  local tool
+  for tool in $AGENT_TOOLS; do
+    echo "$tool $(skills_dir_of "$tool")"
+  done
+}
+
+is_foreign_skill() {
+  [ -e "$1" ] && [ ! -e "$1/$MARKER" ]
 }
 
 check_targets() {
   [ "$is_force" = true ] && return
-  local skill
-  for skill in "${SKILLS[@]}"; do
-    [ ! -e "$SKILLS_HOME/$skill" ] || fail "$SKILLS_HOME/$skill exists. Run ./install.sh --force to move it to a backup and replace it"
-  done
+  local label dir skill
+  while read -r label dir; do
+    for skill in "${SKILLS[@]}"; do
+      if is_foreign_skill "$dir/$skill"; then
+        fail "$dir/$skill exists and was not installed by this script. Run ./install.sh --force to move it to a backup and replace it"
+      fi
+    done
+  done < <(list_targets)
 }
 
 render() {
@@ -83,36 +116,42 @@ install_kit() {
   write_config
 }
 
-move_to_backup() {
-  local skill=$1 backup=$2
+clear_target() {
+  local target=$1 backup=$2
+  [ -e "$target" ] || return 0
+  if [ -e "$target/$MARKER" ]; then
+    rm -rf "$target"
+    return
+  fi
   mkdir -p "$backup"
-  mv "$SKILLS_HOME/$skill" "$backup/"
-  echo "moved the old $skill skill to $backup/$skill"
+  mv "$target" "$backup/"
+  echo "moved $target to $backup/"
 }
 
 install_skill() {
-  local skill=$1 file target
-  mkdir -p "$SKILLS_HOME/$skill"
-  for file in "$REPO_DIR/skills/$skill"/*; do
-    target="$SKILLS_HOME/$skill/$(basename "$file")"
+  local source=$1 target=$2 file
+  mkdir -p "$target"
+  for file in "$source"/*; do
     if [[ "$file" == *.md ]]; then
-      render "$file" "$target"
+      render "$file" "$target/$(basename "$file")"
     else
-      cp "$file" "$target"
-      chmod +x "$target"
+      cp "$file" "$target/"
+      chmod +x "$target/$(basename "$file")"
     fi
   done
+  touch "$target/$MARKER"
 }
 
 install_skills() {
-  local backup skill
+  local backup label dir skill
   backup="$WF_HOME/backup/$(date +%Y%m%d-%H%M%S)"
-  for skill in "${SKILLS[@]}"; do
-    if [ -e "$SKILLS_HOME/$skill" ]; then
-      move_to_backup "$skill" "$backup"
-    fi
-    install_skill "$skill"
-  done
+  while read -r label dir; do
+    for skill in "${SKILLS[@]}"; do
+      clear_target "$dir/$skill" "$backup/$label"
+      install_skill "$REPO_DIR/skills/$skill" "$dir/$skill"
+    done
+    echo "installed ${SKILLS[*]} for $label in $dir"
+  done < <(list_targets)
 }
 
 load_config
@@ -120,4 +159,4 @@ check_targets
 install_kit
 install_skills
 echo "installed the kit in $WF_HOME"
-echo "installed the skills ${SKILLS[*]} in $SKILLS_HOME"
+echo "start a skill with /work in Claude Code and Antigravity, or with \$work in Codex"

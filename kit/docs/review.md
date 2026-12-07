@@ -2,11 +2,11 @@
 
 | Work | Reviewer |
 | --- | --- |
-| `--simple` | `code-review` skill with `args: "low"`. Run `git add -N <new files>` first. Always pass the level |
+| `--simple` | The quick review of `agents.md` at the low level |
 | Normal | One fresh agent with the section below |
-| Big `/feature` | `code-review` skill with `args: "high"`, and the fresh agent for the test case list |
+| Big `/feature` | The quick review of `agents.md` at the high level, and the fresh agent for the test case list |
 
-Never `--fix` or `--comment`. Apply each correct finding that is in scope, then do `verify.md` again.
+A review command never changes the code or posts comments. Apply each correct finding that is in scope, then do `verify.md` again.
 If a finding is wrong, write one line with the reason for the PR. If fixes were more than
 cosmetic, send the new diff to the same agent for one second pass.
 

@@ -12,7 +12,7 @@ Run the collector from the repository root. It fetches `{{BASE_BRANCH}}`, the PR
 base branches, so do not fetch again.
 
 ```bash
-bash ~/.claude/skills/prs/collect.sh <scratchpad>/pr-comments [--fix-tests] [PR numbers]
+bash ~/.claude-dev-workflow/skills/prs/collect.sh <scratchpad>/pr-comments [--fix-tests] [PR numbers]
 ```
 
 Without PR numbers, it uses each open PR of the user, also the drafts. For a draft that the user
@@ -80,14 +80,10 @@ have test problems, and which PRs are skipped. Then continue at once.
 
 ## 2. Start the fixers
 
-Start one fixer for each PR with the result "Run". Use the `Agent` tool:
+Start one fixer for each PR with the result "Run": a fresh agent in its own worktree
+(`agents.md`), named `Fix comments #<n>`, with this prompt:
 
-- `subagent_type`: `general-purpose`
-- `isolation`: `worktree`
-- `description`: `Fix comments #<n>`
-- `prompt`:
-
-  > Read `~/.claude/skills/prs/briefs.md`, the sections "Rules for all agents" and "Fixer agent",
+  > Read `~/.claude-dev-workflow/skills/prs/briefs.md`, the sections "Rules for all agents" and "Fixer agent",
   > and follow them.
   > PR: `#<n>`. Branch: `<branch>`. Base: `<base>`. Comments file: `<path of pr-<n>.json>`.
   > Merge base: `<yes or no>`. Reason: `<mergeable=CONFLICTING, build=FAILURE (<failed checks>), or none>`.
@@ -96,25 +92,24 @@ Start one fixer for each PR with the result "Run". Use the `Agent` tool:
   > user did not name, ignore `threads` and `general`.
 
 Start at most N fixers at the same time. A slot stays busy until the fixer reports the end of its
-PR. When a slot is free, start the next PR. Write the agent ID of each fixer in the status file,
-because `SendMessage` needs it.
+PR. When a slot is free, start the next PR. Write the ID or name of each fixer in the status file,
+because a message to the agent needs it.
 
 ## 3. Review each PR
 
 When a fixer reports `Ready for review` or `Replies only`:
 
-1. Start one reviewer with the `Agent` tool: `subagent_type: general-purpose`, no isolation,
-   `description: Review comments #<n>`, and this prompt:
+1. Start one reviewer: a fresh agent in this folder, named `Review comments #<n>`, with this
+   prompt:
 
-   > Read `~/.claude/skills/prs/briefs.md`, the sections "Rules for all agents" and "Reviewer
+   > Read `~/.claude-dev-workflow/skills/prs/briefs.md`, the sections "Rules for all agents" and "Reviewer
    > agent", and follow them.
    > Worktree: `<path>`. PR: `#<n>`. Base: `<base>`. PR head before the fixes: `<head>`.
    > Merge commit: `<the SHA from the report of the fixer, or none>`.
    > Comments file: `<path of pr-<n>.json>`. Test result: `<the same path or none>`.
    > Report of the fixer: `<the report of the fixer, without changes>`
 
-2. When the reviewer reports, send the findings to the fixer with `SendMessage`. Use the agent ID
-   of the fixer:
+2. When the reviewer reports, send the findings to the fixer ("Message an agent" in `agents.md`):
 
    > Review of `#<n>`. Your worktree is `<path>`. Run every command there.
    > Findings: `<the findings without changes, or "No findings">`
@@ -150,10 +145,8 @@ When the fixer reports the end of its PR:
    git worktree remove --force <path>
    ```
 
-   Remove only a worktree that a fixer of this run created. If git says that the harness locked the
-   worktree, do not force it. Try again at the end, and report the worktrees that stay locked. At
-   the end, also delete the empty temporary branches `worktree-agent-<id>` of this run, after a
-   check that they have no commits of their own.
+   Follow "Own worktree" in `agents.md`. Try a locked worktree again at the end, and report the
+   worktrees that stay locked.
 
 If an agent stops with a usage limit (HTTP 429), its work stays in its worktree. Do not start a new
 agent. After the reset, send the same agent a message to continue.

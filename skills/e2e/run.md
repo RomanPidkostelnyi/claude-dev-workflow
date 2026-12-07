@@ -82,7 +82,7 @@ Then give these lists. Remove a list that has no content.
 - **Follow-up tickets with no tag:** the tickets where this skill could not set the `{{E2E_TAG}}`
   tag.
 - **Data left on the server:** what you could not delete.
-- **Texts not sent:** the tracker texts that the harness refused, with the full path of each file.
+- **Texts not sent:** the tracker texts that your tool refused, with the full path of each file.
 - **Not named:** the e2e tickets that stay in {{STAGE_TODO}}.
 
 Do not mark a PR as ready for review.

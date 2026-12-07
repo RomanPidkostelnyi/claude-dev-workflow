@@ -2,9 +2,9 @@
 
 Change nothing: no {{STAGE_FIELD}}, no assignee, no comment, no code.
 
-1. Do steps 1 to 8 of `~/.claude/skills/work/queue.md` with these changes: skip the clean-tree
+1. Do steps 1 to 8 of `~/.claude-dev-workflow/skills/work/queue.md` with these changes: skip the clean-tree
    check, keep the big tickets in the report, and claim nothing. For more than 8 tickets, read them
-   with `sonnet` agents, one for each feature area.
+   with reading agents (`agents.md`), one for each feature area.
 2. Call `get_issue` on the tickets of each batch, to be sure that they really overlap and that none
    hides more work.
 3. Report, with links, and leave out an empty list:
