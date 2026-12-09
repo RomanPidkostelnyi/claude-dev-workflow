@@ -57,6 +57,7 @@ Do these steps for each ticket:
    | Other ticket     | Another ticket or spec covers the scenario. QA often says so. Find the ticket with `search_issues` and name it.              |
    | Decision         | A memory note or the spec conflicts with the scenario, or the fix needs a design or product decision. Name the note or the text. |
    | Fixed on {{BASE_BRANCH}} | A commit on `origin/{{BASE_BRANCH}}` that is newer than the verify comment fixes it. Give the commit.                 |
+   | Hand-off         | The cause matches a "Hand-off rule" of `project.md`. Name the rule and give the evidence.                             |
    | Unclear          | You cannot tell. Say what is missing.                                                                                       |
 
    For an FE row, confirm with `git grep <text> origin/{{BASE_BRANCH}} -- {{SOURCE_DIRS}}` that the

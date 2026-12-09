@@ -3,6 +3,9 @@
 Run the "Verify commands" of `project.md` for each package that you changed. Run each install, type
 check, unit test and build inside `wf slot heavy -- …`. Also obey the "Verify notes" of `project.md`.
 
+- Copy each changed source file to the scratchpad, put back the old line, run the new tests, and
+  restore the file. Each new test must fail. A test that checks that an element is absent first
+  waits for the screen.
 - If the type check reports errors in files that you did not change, run the "Setup" commands of
   `project.md` once. Your changed files must have no errors.
 - For each export that you changed, find each importer with

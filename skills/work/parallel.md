@@ -37,8 +37,10 @@ session while a verifier works.
    `git log origin/{{BASE_BRANCH}} -i --grep "{{TICKET_PREFIX}}-<n>"`, `git show`.
 3. For each row with the class FE: confirm the cause. If it is not FE, change its result and give
    the evidence. Follow the plan. If the code shows that it is wrong, change it and say why.
-4. A row that needs more than about 8 non-test files, a change in a "Risky area" of `project.md`,
-   or a new screen is Too big. If no row is fixed, give up as `ship.md` says.
+4. A row whose cause matches a "Hand-off rule" of `project.md` is Hand-off: do not fix it. The main
+   session runs it with the skill of that rule. Any other row that needs more than about 8 non-test
+   files, a change in a "Risky area" of `project.md`, or a new screen is Too big. If no row is fixed,
+   give up as `ship.md` says.
 5. `verify.md`, then the conflict check of `ship.md` (the main session fetched; use `git fetch` only
    for `pull/<n>/head`, inside `wf slot fetch`). Commit. Do not push. Return:
 
@@ -50,7 +52,7 @@ session while a verifier works.
    Verification: <result>. Conflicts: <result>. Backend gaps: <rows or none>. Suggestions: <or none>
    ```
 
-   Results: Fixed, Fails in browser, Backend, Other ticket, Decision, Too big, Not reproduced.
+   Results: Fixed, Fails in browser, Backend, Other ticket, Decision, Too big, Hand-off, Not reproduced.
 
 **After the check.** Apply each correct finding, and write one line for a wrong one. For a Fail,
 find the cause and fix it. Not proven and Not checked need no change. Verify again,

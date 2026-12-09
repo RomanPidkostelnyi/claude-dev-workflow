@@ -197,6 +197,7 @@ STAGE_TODO="To Do"
 STAGE_IN_PROGRESS="Developing"
 STAGE_TESTING="Testing"
 STAGE_BLOCKED="Blocked"
+STAGE_RELEASED="Released"
 
 QA_BOT_NAME="Bugsy"
 QA_BOT_LOGIN="bugsy-welley"

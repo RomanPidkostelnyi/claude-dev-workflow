@@ -77,7 +77,8 @@ Each agent first finds out if QA really returned each ticket, and gives it one Q
 | Returned too soon | QA verified on a web build that does not have the newest `{{BASE_BRANCH}}` commit of the ticket.  |
 
 Remove the "Not returned" and "Returned too soon" tickets from the groups. If an agent says that a
-ticket belongs to a different group, move the ticket.
+ticket belongs to a different group, move the ticket. Put the `Hand-off` rows of a ticket in a unit of
+their own. That unit follows the skill of its hand-off rule, not the plan of a group.
 
 Then compare the FE rows of all groups. If rows of different groups have the same cause in the same
 file, move them to one group. Two fixers that change the same code at the same time make two

@@ -21,7 +21,7 @@ Run for each package that a change touches. `<package>` is the package name, `<f
 files.
 
 ```bash
-pnpm exec prettier --write <files>
+{ git diff --name-only --diff-filter=d HEAD; git ls-files --others --exclude-standard; } | xargs -r pnpm exec prettier --write --ignore-unknown
 pnpm --filter <package> exec eslint <files>
 pnpm --filter <package> exec tsc --noEmit
 pnpm --filter <package> test --coverage=false

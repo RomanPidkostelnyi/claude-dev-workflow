@@ -46,6 +46,12 @@ run `wf need` and ask the user to log in at once. Do the work that needs no brow
 5. You can mock one endpoint with `page.route` to reach a state. Then the result is Not proven, and
    the report names the mock. Never mock code that the diff changed.
 6. Read the console: no new errors or warnings from the changed code.
+7. Give every `fetch` in `browser_evaluate` an AbortController with a 15 s limit. A request that
+   never ends blocks the MCP for the whole session.
+8. If the MCP hangs, end only the Chrome whose parent is the `playwright-mcp` process of this
+   session. Then log in again.
+9. `browser_wait_for` reads only the top page. For text inside an iframe, use
+   `browser_run_code_unsafe` with a frame locator.
 
 ## Record (`--video`, `--returned`, `/prs --test`)
 
@@ -59,7 +65,8 @@ run `wf need` and ask the user to log in at once. Do the work that needs no brow
 4. `browser_stop_video`. Move the file to
    `{{RECORDINGS_DIR}}/<branch without {{BRANCH_PREFIX}}/>/{{TICKET_PREFIX}}-<n>-<commit, 7 characters>.webm`.
    A second tab gives `…-2.webm`. Delete the video of an older commit of the same ticket and branch
-   only if this run made it.
+   only if this run made it. With two tabs open, a recording gives one file per tab (`<name>.webm`,
+   `<name>-1.webm`). Find the file of the active tab by a frame and delete the other one.
 5. Never show a login form with a typed password in a video: log in before the recording.
 
 ## Stop

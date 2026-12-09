@@ -13,7 +13,7 @@ from stepping on each other.
 | `/feature` | Builds one feature from its ticket, spec and Figma design. Stops once at the plan when the feature is big. |
 | `/prs` | Looks after your open PRs: answers review comments, fixes valid ones, merges the base branch on conflicts or failed builds, replies and resolves threads. `--watch` checks every 30 minutes. `--test` tests each PR in the local app and records a video. |
 | `/gaps` | Read-only. Lists what the backend or the design still has to add for a ticket or a PR, with evidence from the backend clone and quotes from the spec. |
-| `/triage` | Read-only report of your todo stage: batches, big tickets, tickets waiting for QA. `developing` moves in-progress tickets without a PR back to the todo stage. |
+| `/triage` | A report of your todo stage: batches, big tickets, tickets waiting for QA. It moves tickets with an open blocker to the blocked stage. `developing` and `blocked` clean up those two stages. |
 | `/e2e` | Writes Playwright e2e tests for QA tickets whose test cases have IDs, runs them on the test server, opens a draft PR, and files a follow-up ticket for the cases that cannot have a test yet. |
 
 The skills use the open `SKILL.md` format, so the same files work in the three tools. Start a skill
@@ -143,8 +143,9 @@ Sorts tickets and writes no code.
 
 | Call | Meaning |
 | --- | --- |
-| `/triage` | A report of your todo stage: batches, quick tickets, big tickets, tickets that QA returned, tickets waiting for QA, blocked tickets, each with the command that starts it. Changes nothing |
-| `/triage developing` | Moves the in-progress tickets that have no open PR and no claim back to the todo stage, or to the testing stage when a fix is already merged |
+| `/triage` | A report of your todo stage: batches, quick tickets, big tickets, tickets that QA returned, tickets waiting for QA, each with the command that starts it. The only change: a todo ticket with an open blocker (an unresolved "depends on") moves to the blocked stage |
+| `/triage developing` | Moves an in-progress ticket with an open blocker to the blocked stage. Moves the in-progress tickets that have no open PR and no claim to the testing stage when a fix is merged and QA did not return it, else back to the todo stage |
+| `/triage blocked` | Moves the blocked tickets whose blockers are all done, or that have no "depends on" link, to the in-progress stage when they have an open PR, else to the todo stage |
 
 ### `/e2e`
 
@@ -357,7 +358,7 @@ expanded.
 | `TRACKER_URL` | Base URL of YouTrack. Issue links are `<url>/issue/<key>`. |
 | `TRACKER_LOGIN` | Your tracker login, for the `for:` queries and as the assignee of follow-up tickets. |
 | `FEATURE_FIELD` | The custom field that groups tickets by feature. |
-| `STAGE_FIELD`, `STAGE_TODO`, `STAGE_IN_PROGRESS`, `STAGE_TESTING`, `STAGE_BLOCKED` | The workflow field and its values. |
+| `STAGE_FIELD`, `STAGE_TODO`, `STAGE_IN_PROGRESS`, `STAGE_TESTING`, `STAGE_BLOCKED`, `STAGE_RELEASED` | The workflow field and its values. A blocker in the testing or released stage counts as done. |
 | `QA_BOT_NAME` | How the skills name the bot or team that verifies tickets, for example `the QA bot`. |
 | `QA_BOT_LOGIN` | GitHub login of a review or QA bot. `/prs --watch` stops after two rounds of bot comments. Can be empty. |
 | `QA_BOT_STATUS_HEADING` | The first line of a bot status comment that `/prs` ignores. Can be empty. |

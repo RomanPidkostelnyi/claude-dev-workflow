@@ -60,6 +60,8 @@ this file. `agents.md` next to this file says how to start agents, review and wa
 - Run installs, type checks, unit tests and builds inside a slot: `wf slot heavy -- <command>`. Use
   the Bash timeout 600000. Exit code 3 means that no slot was free: run it again. E2e runs use
   `wf slot e2e -- <command>`.
+- If the shell is zsh, write `"${C}:path"`, never `$C:path`. Pass a file list through `xargs -r`,
+  not as a variable. macOS bash has no `mapfile`.
 - Ports {{USER_PORTS}} belong to the user. Get a pair with `wf ports <run>`. Release it with
   `wf release <run> --ports`. Kill only your own runner PID and the listeners on your own pair.
   Never kill processes by a name pattern, and never run a command that stops all local apps.

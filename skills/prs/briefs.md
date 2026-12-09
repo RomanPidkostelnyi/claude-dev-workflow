@@ -182,6 +182,7 @@ Verify steps again.
 - The diff does not undo a requirement of the ticket or an earlier fix of the PR.
 - The diff obeys the rules in "Fix".
 - The commit message, each draft reply and each PR edit obey the writing rules of the repository.
+- Check each sentence of a reply against these rules before you post it.
 
 ### Draft the replies
 

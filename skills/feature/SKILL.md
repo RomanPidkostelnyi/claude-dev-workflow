@@ -58,6 +58,7 @@ for the backend, the picked test cases and how each is proven, the risks, what i
 3. Desktop and mobile web only as the ticket says. Follow the code rules of `project.md`.
 4. All of it needs the backend, or a decision is missing in the middle: stop and ask, with the
    options.
+5. A part that matches a "Hand-off rule" of `project.md` follows the skill of that rule.
 
 ## 6. Prove and ship
 

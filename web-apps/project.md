@@ -19,7 +19,7 @@ Run for each workspace that a change touches. `<workspace>` is the workspace nam
 changed files.
 
 ```bash
-pnpm exec prettier --write <files>
+{ git diff --name-only --diff-filter=d HEAD; git ls-files --others --exclude-standard; } | xargs -r pnpm exec prettier --write --ignore-unknown
 pnpm --filter <workspace> exec welley-eslint <files> --ext ts,tsx
 pnpm --filter <workspace> exec tsc --noEmit
 pnpm --filter <workspace> test --coverage=false
@@ -81,7 +81,9 @@ If the PR changes a file in a `locales` or `locales-meta` folder, also run
   `getDisplayUsername`.
 - On mobile, each page renders its own header. The host has no header below `BREAKPOINTS.xs`.
 - Code comments, commit messages, PR text and tracker text obey ASD-STE100, as the root `AGENTS.md`
-  says.
+  says. No contraction, no idiom, and no word that is not in the STE dictionary, such as "opt-in".
+  Check each sentence before you post it: at most 20 words for an instruction and 25 for a
+  description, the thing that does the action is the subject, and "thus" instead of "so".
 - Keep the `<!-- bugsy:reviewer-guide -->` block of a PR body as it is.
 
 ## Docs to read
@@ -104,9 +106,12 @@ If the PR changes a file in a `locales` or `locales-meta` folder, also run
 
 ## Hand-off rules
 
-- Data-bridge tickets (`packages/openapi/dataBridge`, `requestData*`, `[data bridge]` in the
-  summary, stale or duplicated data between the host and an iframe app) → `/bridge-ticket`. This
-  skill is in `.claude/skills/bridge-ticket` of web-apps.
+- Data-bridge work → `/bridge-ticket`. Read and follow `.claude/skills/bridge-ticket/procedure.md` of
+  web-apps: a failing contract scenario first, then the fix, then `pnpm run test:e2e:bridge`. It is
+  data-bridge work when the ticket names `packages/openapi/dataBridge`, `requestData*` or
+  `[data bridge]`, or when the cause is the host and iframe cache: a host invalidation, patch or
+  refetch that an iframe query does not get (for example a local `injectEndpoints` override), or stale
+  or duplicated data between the host and an iframe app.
 
 ## Local apps
 

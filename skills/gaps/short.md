@@ -33,6 +33,9 @@ Rules for the text:
 - Name existing endpoints only in "Context", so the other bot knows where the feature lives.
 - One numbered item per gap: one or two plain sentences on what is missing (and what happens today,
   if that explains the need), then the spec or design link.
+- If the prompt covers more than one ticket, start each item with
+  `For {{TICKET_PREFIX}}-<n> (<feature>):`, so the reader knows which task misses it. An item that more
+  than one ticket needs names all of them. With one ticket, name it once in "Context".
 - Say which scopes or surfaces each item affects. If all items affect the same scopes, one line in
   "Context" is enough.
 - Items that need a product decision go under "Question for product (do not build until
@@ -54,7 +57,7 @@ Context
 
 What is missing
 
-1. <what is missing, one or two sentences>
+1. <For {{TICKET_PREFIX}}-<n> (<feature>), when more than one ticket:> <what is missing, one or two sentences>
    Spec: <link to the section>
 
 2. ...

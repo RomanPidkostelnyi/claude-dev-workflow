@@ -14,7 +14,8 @@
      site, add a gap row.
    - All of it needs the backend, or a product or design decision that the ticket, spec and Figma
      do not answer: give up (`ship.md`) and report.
-   - It turns out to match a "Hand-off rule" of `project.md`: give up, and list it under that skill.
+   - It turns out to match a "Hand-off rule" of `project.md`: stop the fix for that part. Do that part
+     with the skill of the rule, in a unit of its own.
    - It turns out to be big (not named, no `--all`): give up, and list it under "For /feature".
    - `--simple`: give up above about 5 non-test files, or when a "Risky area" of `project.md` must
      change.
