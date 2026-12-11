@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from wfconfig import CONFIG, ROOT, split_names
+from wfconfig import CONFIG, ROOT, other_pr_repos, repo_name, split_names
 
 STORE = os.path.join(ROOT, "state", "watch.json")
 BOTS = split_names(CONFIG.get("QA_BOT_LOGIN", ""))
@@ -14,11 +14,13 @@ BOT_STATUS_HEADING = CONFIG.get("QA_BOT_STATUS_HEADING", "")
 MAX_BOT_ROUNDS = 2
 IGNORED_CHECKS = split_names(CONFIG.get("IGNORED_CHECKS", ""))
 FAILED = {"FAILURE", "ERROR", "TIMED_OUT"}
+APP_REPO = CONFIG["APP_GITHUB"]
+REPOS = [APP_REPO] + other_pr_repos()
 QUERY = """query($search: String!) {
   viewer { login }
   search(query: $search, type: ISSUE, first: 50) {
     nodes { ... on PullRequest {
-      number isDraft headRefName headRefOid mergeable
+      number isDraft headRefName headRefOid mergeable repository { name }
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 50) { nodes {
         __typename
         ... on StatusContext { context state }
@@ -33,16 +35,28 @@ QUERY = """query($search: String!) {
 
 
 def fetch_prs():
-    repo = subprocess.run(["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-                          capture_output=True, text=True)
-    if repo.returncode != 0:
-        raise RuntimeError(repo.stderr.strip())
-    search = "repo:%s is:pr is:open author:@me" % repo.stdout.strip()
+    repos = " ".join("repo:" + slug for slug in REPOS)
+    search = "%s is:pr is:open author:@me" % repos
     result = subprocess.run(["gh", "api", "graphql", "-f", "query=" + QUERY, "-f", "search=" + search],
                             capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip())
     return json.loads(result.stdout)["data"]
+
+
+def key_of(pr):
+    name = (pr.get("repository") or {}).get("name", repo_name(APP_REPO))
+    if name == repo_name(APP_REPO):
+        return str(pr["number"])
+    return "%s#%d" % (name, pr["number"])
+
+
+def label_of(key):
+    return key if "#" in key else "#" + key
+
+
+def to_key(argument):
+    return argument.lstrip("#")
 
 
 def author_of(node):
@@ -112,7 +126,7 @@ def find_news(data, store):
     news = []
     for pr in data["search"]["nodes"]:
         me = data["viewer"]["login"]
-        known = store.get(str(pr["number"]))
+        known = store.get(key_of(pr))
         record = known or {"seen": [], "bot_rounds": 0}
         since = "" if known else last_reply_of(pr, me)
         fresh = {url: who for url, who in items_of(pr, me, since).items() if url not in record["seen"]}
@@ -120,7 +134,7 @@ def find_news(data, store):
             continue
         people = sorted({who for who in fresh.values() if is_person(who)})
         is_listed_only = not people and record["bot_rounds"] >= MAX_BOT_ROUNDS
-        news.append({"number": pr["number"], "branch": pr["headRefName"], "draft": pr["isDraft"], "people": people,
+        news.append({"key": key_of(pr), "branch": pr["headRefName"], "draft": pr["isDraft"], "people": people,
                      "items": sorted(fresh), "action": "list" if is_listed_only else "run"})
     return news
 
@@ -131,23 +145,23 @@ def print_news(news):
         for item in entry["items"]:
             kinds.append(item.split(":")[0] if item.startswith(("conflict:", "build:")) else "comment")
         counts = ", ".join("%s %d" % (kind, kinds.count(kind)) for kind in sorted(set(kinds)))
-        print("#%d\t%s\t%s\t%s\tpeople=%s" % (entry["number"], entry["action"], entry["branch"], counts,
-                                             ",".join(entry["people"]) or "none"))
+        print("%s\t%s\t%s\t%s\tpeople=%s" % (label_of(entry["key"]), entry["action"], entry["branch"], counts,
+                                           ",".join(entry["people"]) or "none"))
 
 
-def acknowledge(numbers, news, store, all_items):
+def acknowledge(keys, news, store, all_items):
     for entry in news:
-        entry["items"] = [item for item in entry["items"] if item in all_items[entry["number"]]]
+        entry["items"] = [item for item in entry["items"] if item in all_items[entry["key"]]]
     news = [entry for entry in news if entry["items"]]
-    for number, items in all_items.items():
-        if numbers and number not in numbers:
+    for key, items in all_items.items():
+        if keys and key not in keys:
             continue
-        record = store.setdefault(str(number), {"seen": [], "bot_rounds": 0})
+        record = store.setdefault(key, {"seen": [], "bot_rounds": 0})
         record["seen"] = sorted(set(record["seen"]) | set(items))
     for entry in news:
-        if numbers and entry["number"] not in numbers:
+        if keys and entry["key"] not in keys:
             continue
-        record = store.setdefault(str(entry["number"]), {"seen": [], "bot_rounds": 0})
+        record = store.setdefault(entry["key"], {"seen": [], "bot_rounds": 0})
         record["seen"] = sorted(set(record["seen"]) | set(entry["items"]))
         if entry["people"]:
             record["bot_rounds"] = 0
@@ -158,7 +172,7 @@ def acknowledge(numbers, news, store, all_items):
 
 def collect_items(data, until):
     me = data["viewer"]["login"]
-    return {pr["number"]: items_of(pr, me, "", until) for pr in data["search"]["nodes"]}
+    return {key_of(pr): items_of(pr, me, "", until) for pr in data["search"]["nodes"]}
 
 
 def wait_for_news(minutes, is_once, is_later=False):
@@ -183,7 +197,7 @@ def wait_for_news(minutes, is_once, is_later=False):
 def main():
     parser = argparse.ArgumentParser(prog="watch-prs")
     parser.add_argument("mode", choices=["wait", "once", "ack"])
-    parser.add_argument("numbers", nargs="*", type=int)
+    parser.add_argument("prs", nargs="*", type=to_key, help="5740, #5740 or <repository name>#<n>")
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--later", action="store_true")
     parser.add_argument("--until", default="9999")
@@ -195,10 +209,10 @@ def main():
         news = find_news(data, load_store())
     else:
         news, data = wait_for_news(args.minutes, args.mode != "wait", args.later)
-    if args.numbers:
-        news = [entry for entry in news if entry["number"] in args.numbers]
+    if args.prs:
+        news = [entry for entry in news if entry["key"] in args.prs]
     if args.mode == "ack":
-        acknowledge(set(args.numbers), news, load_store(), collect_items(data, args.until))
+        acknowledge(set(args.prs), news, load_store(), collect_items(data, args.until))
         print("acknowledged: %d" % len(news))
         return
     print_news(news)

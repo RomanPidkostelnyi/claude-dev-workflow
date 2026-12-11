@@ -16,7 +16,7 @@ REQUIRED=(
 )
 OPTIONAL=(
   SPECS_DIR SPECS_GITHUB SPECS_CASES_DIR BACKEND_DIR BACKEND_GITHUB
-  QA_BOT_LOGIN QA_BOT_STATUS_HEADING IGNORED_CHECKS MEMORY_DIR
+  QA_BOT_LOGIN QA_BOT_STATUS_HEADING IGNORED_CHECKS MEMORY_DIR OTHER_PR_REPOS
 )
 PATH_VALUES=(APP_REPO_DIR SPECS_DIR BACKEND_DIR RECORDINGS_DIR MEMORY_DIR)
 
@@ -45,6 +45,17 @@ check_agent_tools() {
   done
 }
 
+check_other_pr_repos() {
+  local repo_key
+  for repo_key in $OTHER_PR_REPOS; do
+    case "$repo_key" in
+      backend) [ -n "$BACKEND_GITHUB" ] && [ -n "$BACKEND_DIR" ] || fail "OTHER_PR_REPOS has backend, but BACKEND_GITHUB or BACKEND_DIR is empty" ;;
+      specs) [ -n "$SPECS_GITHUB" ] && [ -n "$SPECS_DIR" ] || fail "OTHER_PR_REPOS has specs, but SPECS_GITHUB or SPECS_DIR is empty" ;;
+      *) fail "unknown repository '$repo_key' in OTHER_PR_REPOS. Use backend or specs" ;;
+    esac
+  done
+}
+
 load_config() {
   [ -f "$REPO_DIR/config.env" ] || fail "copy config.example.env to config.env and fill it in"
   [ -f "$REPO_DIR/project.md" ] || fail "copy project.example.md to project.md and fill it in"
@@ -64,6 +75,7 @@ load_config() {
     export "$name=${value/#\~/$HOME}"
   done
   check_agent_tools
+  check_other_pr_repos
 }
 
 list_targets() {

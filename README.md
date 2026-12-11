@@ -9,9 +9,9 @@ from stepping on each other.
 
 | Skill | What it does |
 | --- | --- |
-| `/work` | Fixes tickets from your todo stage (or the keys you paste), batches related tickets, verifies, reviews, checks in the browser, and opens one draft PR per unit. `--returned` fixes the tickets that QA sent back. |
+| `/work` | Fixes tickets from your todo stage (or the keys you paste), batches related tickets, verifies, reviews, checks in the browser, and opens one draft PR per unit. `--returned` fixes the tickets that QA sent back. `--blocked` makes the small backend change that a blocked ticket waits for, in a backend draft PR, and then the app ticket on top of it. |
 | `/feature` | Builds one feature from its ticket, spec and Figma design. Stops once at the plan when the feature is big. |
-| `/prs` | Looks after your open PRs: answers review comments, fixes valid ones, merges the base branch on conflicts or failed builds, replies and resolves threads. `--watch` checks every 30 minutes. `--test` tests each PR in the local app and records a video. |
+| `/prs` | Looks after your open PRs, also in the backend and specs repositories if you want: answers review comments, fixes valid ones, merges the base branch on conflicts or failed builds, replies and resolves threads. `--watch` checks every 30 minutes. `--test` tests each PR in the local app and records a video. |
 | `/gaps` | Read-only. Lists what the backend or the design still has to add for a ticket or a PR, with evidence from the backend clone and quotes from the spec. |
 | `/triage` | A report of your todo stage: batches, big tickets, tickets waiting for QA. It moves tickets with an open blocker to the blocked stage. `developing` and `blocked` clean up those two stages. |
 | `/e2e` | Writes Playwright e2e tests for QA tickets whose test cases have IDs, runs them on the test server, opens a draft PR, and files a follow-up ticket for the cases that cannot have a test yet. |
@@ -55,6 +55,7 @@ lines.
 | `--all` | Also big tickets |
 | `--simple` | Only small tickets, a quick review, and a scope guard of about 5 non-test files |
 | `--returned` | The tickets that QA returned. Stops once at the plan, then runs one fixer per group in parallel and records video |
+| `--blocked` | The blocked tickets that wait only for a small backend change. Stops once at the plan, then makes a backend draft PR and the app draft PR on its API schema. At most 2 backend drafts wait |
 | `--limit N` | Stops when N of your draft PRs wait for review. Default 8 |
 | `--count N` | At most N units in this run |
 | `--exclude ABC-…` | Never these tickets. A C-number excludes only that test case |
@@ -67,6 +68,18 @@ Before the first unit, `/work` builds a queue. It drops the tickets that are alr
 taken by another terminal, waiting for QA, blocked by another ticket, or meant for another skill
 (e2e tickets go to `/e2e`, and the "Hand-off rules" of `project.md` name the others). Then it prints
 the queue and starts without a question.
+
+`--blocked` takes the blocked tickets whose only open blocker is a backend ticket. A reading agent
+checks that the backend change is small, with the "Small change" rule of `project.md`, and writes a
+plan for both parts. After your answer, for each ticket it:
+
+1. Assigns the blocker to you, and makes the backend change in a new worktree of the backend clone.
+2. Runs the backend checks of `project.md`, gets a fresh review, and opens a backend draft PR.
+3. Waits for the CI check of that PR, so that the API schema of the PR exists.
+4. Builds the API client on that schema, and fixes the app ticket as a normal unit, with a draft PR
+   that names the backend PR.
+
+It needs `backend` in `OTHER_PR_REPOS` and a "Backend changes" section in `project.md`.
 
 ### `/feature`
 
@@ -94,12 +107,12 @@ builds. On a draft it handles only conflicts and failed builds, unless you name 
 | --- | --- |
 | `/prs` | All your open PRs, one pass |
 | `/prs here` | The PR of the current branch. It shows your uncommitted changes and asks before it commits them |
-| `/prs 5305 5373` | Only these PRs |
+| `/prs 5305 5373 api#4066` | Only these PRs. A PR of the backend or specs repository has the repository name in front |
 | `--watch` | Checks every 30 minutes until you stop it |
 | `--test` | Tests each PR in the local app and records a video. Fixes nothing |
 | `--fix-tests` | Fixes the real problems that the last `--test` run found |
 | `--parallel N` | N PRs at once. Default 3 |
-| `--exclude 5305,5373` | Never these PRs |
+| `--exclude 5305,api#4066` | Never these PRs |
 | `--server <name>` | The server for `--test` |
 
 For each PR:
@@ -124,6 +137,13 @@ For each PR:
 - Items that wait for your decision are remembered, so they do not start a run again.
 - It never merges the base branch only because the base branch moved.
 
+With `OTHER_PR_REPOS="backend specs"` in `config.env`, `/prs`, `--watch` and `/triage` also cover
+your open PRs in the backend and specs repositories. The main session makes a worktree of the clone
+for each such PR, under `~/.claude-dev-workflow/worktrees/`. The fixer uses the "Backend changes"
+or "Specs changes" section of `project.md` for the checks, the commit format and the scope guard,
+and the instruction files of that repository for the code rules. `--test` stays with the app
+repository.
+
 ### `/gaps`
 
 Read-only. It lists what the backend or the design must add.
@@ -144,7 +164,7 @@ Sorts tickets and writes no code.
 | Call | Meaning |
 | --- | --- |
 | `/triage` | A report of your todo stage: batches, quick tickets, big tickets, tickets that QA returned, tickets waiting for QA, each with the command that starts it. The only change: a todo ticket with an open blocker (an unresolved "depends on") moves to the blocked stage |
-| `/triage developing` | Moves an in-progress ticket with an open blocker to the blocked stage. Moves the in-progress tickets that have no open PR and no claim to the testing stage when a fix is merged and QA did not return it, else back to the todo stage |
+| `/triage developing` | Moves an in-progress ticket with an open blocker to the blocked stage. Moves the in-progress tickets that have no open PR (in the app repository or in `OTHER_PR_REPOS`) and no claim to the testing stage when a fix is merged and QA did not return it, else back to the todo stage |
 | `/triage blocked` | Moves the blocked tickets whose blockers are all done, or that have no "depends on" link, to the in-progress stage when they have an open PR, else to the todo stage |
 
 ### `/e2e`
@@ -273,6 +293,7 @@ The skills learn from their runs, but they never change themselves without you. 
     cases                        reads test cases from the specs repository
   runs/                          one report file per run
   state/                         claims and locks
+  worktrees/                     worktrees of the backend and specs clones for /prs and /work --blocked
 ```
 
 - `wf take` claims tickets and branches for one terminal, so two sessions never work on the same
@@ -354,6 +375,7 @@ expanded.
 | `SOURCE_DIRS` | The folders with app code, for `git grep` (space separated). |
 | `SPECS_DIR`, `SPECS_GITHUB`, `SPECS_CASES_DIR` | The specs clone, its `owner/name`, and the folder of the test case files in it. Empty when there is no specs repository. |
 | `BACKEND_DIR`, `BACKEND_GITHUB` | The backend clone and its `owner/name`. Empty when there is none. |
+| `OTHER_PR_REPOS` | `backend`, `specs`, both or empty. `/prs`, `--watch` and `/triage` also cover your PRs in these repositories, and `/work --blocked` needs `backend`. Empty: only the app repository. |
 | `TICKET_PREFIX` | The project key of the tracker, for example `ABC` in `ABC-123`. |
 | `TRACKER_URL` | Base URL of YouTrack. Issue links are `<url>/issue/<key>`. |
 | `TRACKER_LOGIN` | Your tracker login, for the `for:` queries and as the assignee of follow-up tickets. |
@@ -390,6 +412,8 @@ name:
 | E2e | Test folder conventions, the run and type check commands, the server check, the reviewer. |
 | Backend map | Where the backend clone keeps endpoints, types, errors, permissions and events. |
 | Published API schema | The URL of the published API schema, and how to build against an unmerged backend PR. |
+| Backend changes | The checks, the commit format, the scope guard and the CI check of the backend, for `/prs` and `/work --blocked`. "None." keeps the skills out of the backend. |
+| Specs changes | The commit format of the specs repository, for `/prs`. |
 
 ## Test cases in the specs repository
 

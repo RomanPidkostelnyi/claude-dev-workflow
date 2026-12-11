@@ -20,6 +20,9 @@ this file. `agents.md` next to this file says how to start agents, review and wa
   `git -C <clone> grep <text> <commit>` and `git -C <clone> show <commit>:<path>`. Never switch,
   pull or edit these clones. Use no GitHub or server request for what a clone can answer. Local
   code does not show what a server runs, so the browser check stays.
+- A change of backend or specs code goes into a separate worktree of the clone, under
+  `~/.claude-dev-workflow/worktrees/`: `git -C <clone> worktree add <path> <ref>`. `/work --blocked`
+  and `/prs` do this. The clone itself stays as it is.
 - Only the main session runs `wf sync` or `git fetch`. An agent uses `origin/{{BASE_BRANCH}}` as it is.
 - Read the documents that `project.md` names for the area of the change.
 

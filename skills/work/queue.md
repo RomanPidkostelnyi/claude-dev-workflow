@@ -5,7 +5,8 @@
    key and no text: ask. {{STAGE_TODO}}: `search_issues` with
    `for: {{TRACKER_LOGIN}} {{STAGE_FIELD}}: {{{STAGE_TODO}}} #Unresolved sort by: created asc`,
    `customFieldsToReturn` `["Type", "{{STAGE_FIELD}}", "Priority", "{{FEATURE_FIELD}}"]`, all pages.
-   Remove duplicates and the excluded keys.
+   The stage field is `{{STAGE_FIELD}}`. Do not use a field with a similar name. Remove duplicates
+   and the excluded keys.
 3. **Owned already.** `match-prs --local <all keys>` in one call.
 
    | Result | {{STAGE_TODO}} run | Named ticket |
@@ -16,7 +17,9 @@
    | `wf check` says taken | Drop, report the terminal | Drop, report the terminal |
 
 4. **Other skills.** E2e tickets (summary starts with `E2E tests for`, or `{{E2E_TAG}}`) → "For
-   /e2e". Tickets that match a "Hand-off rule" of `project.md` → the list of that skill.
+   /e2e". Tickets that match a "Hand-off rule" of `project.md` → the list of that skill. Backend
+   tickets ("Backend ticket" in "Backend changes" of `project.md`) → drop: `--blocked` does them
+   with their app ticket.
 5. **Read.** `get_issue` for each ticket that stays (a reading agent for more than 8). Record the
    {{STAGE_FIELD}}. Drop resolved tickets. A ticket with an unresolved "depends on" is blocked: leave
    it out, do not change its {{STAGE_FIELD}}, list it under "{{STAGE_FIELD}} questions".

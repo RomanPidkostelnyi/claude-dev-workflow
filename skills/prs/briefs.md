@@ -14,6 +14,45 @@ Read `~/.claude-dev-workflow/docs/rules.md` and `project.md`. These points are a
   `Merge base: yes`.
 - Replies and commit messages obey the writing rules of the repository instruction files. No bare
   `@login`: GitHub already tells the persons in the thread.
+- If the prompt has a `Repo:` line, also read the section "PRs of other repositories". It changes
+  some steps of your section.
+
+## PRs of other repositories
+
+The comments file has `repo` and `clone`. A `Repo:` line in the prompt means that the PR belongs to
+the backend or the specs repository. Then these changes apply to the fixer and to the reviewer. All
+other steps stay the same.
+
+- The orchestrator made your worktree from the clone, detached at `origin/<branch>`. The prompt
+  gives its path. Your tool can start each command in the folder of the session, thus start each
+  command with `cd <path> &&`.
+- In "Setup", skip `git checkout` and the "Setup" commands of `project.md`. Only compare
+  `git rev-parse HEAD` with `head`.
+- Read the instruction files of the repository (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), if it has
+  them. The "Code rules" of `project.md` are for the app repository and do not apply.
+- Name the repository in each `gh` command: `gh pr view <n> -R <repo>`, `gh pr edit <n> -R <repo>`,
+  `gh pr comment <n> -R <repo>`. In `gh api`, write `repos/<repo>/pulls/…` and not
+  `{owner}/{repo}`.
+- `verify.md`, `cases.md` and "Check the merged PR" are for the app repository. For a backend PR,
+  use the section "Backend changes" of `project.md`: "Read first", "Checks", "Tests", "A failed CI
+  check", "Merge commit", "Fix commit", "Too big" and "Reviewer". For a specs PR, use "Specs
+  changes" and the specs rules below.
+- If the backend checks pass here but a CI check failed, and you cannot read its log, report the
+  check under "Build" as "cause not known". Do not guess a fix.
+- If a backend fix changes an API that the app uses, the app PR of the ticket must change too. Write
+  the change and the app PR under "Needs the user". Find the app PR with
+  `gh pr list -R {{APP_GITHUB}} --state open --search "{{TICKET_PREFIX}}-<n>"`.
+- Specs: the spec is the product rule for the app and for the backend. A comment that asks for a
+  different product rule gets the verdict Decision, unless the ticket or the user already decided
+  it. A comment about wording, a conflict between two parts of the spec, or a wrong fact is Valid.
+- Specs: do not change a test case file if the PR does not change it already. Never invent a
+  C-number, and never give a C-number to another case.
+- Specs checks: read the full diff. Each changed page keeps its headings and links. If the PR
+  changes a test case file, run `cases page "<spec page>" --commit <HEAD>`. It must list the cases
+  with no error. The spec must agree with the app and backend code of the ticket, at the commits of
+  the prompt. If a fix makes them disagree, write it under "Needs the user".
+- Reviewer of a specs PR: check each changed sentence against the ticket, the decision of the user
+  and the code.
 
 ## Fixer agent
 

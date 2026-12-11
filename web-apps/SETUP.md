@@ -20,6 +20,7 @@ The result:
 | git, python3, perl | `git --version; python3 --version; perl -v` | Xcode command line tools |
 | jq | `jq --version` | `brew install jq` |
 | pnpm (the version of the repository) | `pnpm --version` | `corepack enable` in the `web-apps` folder |
+| Java 21, only for platform PRs (`/prs` on a platform PR, `/work --blocked`) | `/usr/libexec/java_home -v 21` | `brew install --cask temurin@21` |
 
 ## 2. Repositories
 
@@ -162,7 +163,8 @@ cp config.example.env config.env
 ```
 
 `web-apps/project.md` already has the facts of web-apps: the verify commands, the code rules, the
-local app runner, the servers, the e2e conventions and the map of the platform repository. Read its
+local app runner, the servers, the e2e conventions, the map of the platform repository, and the
+checks and commit rules of platform and specs PRs ("Backend changes" and "Specs changes"). Read its
 "Code rules". One rule there ("No comment, except `TODO`") is a personal rule of the author. Remove
 it if you follow the "Comments" rule of the root `AGENTS.md`.
 
@@ -187,6 +189,7 @@ SPECS_CASES_DIR="User Features"
 
 BACKEND_DIR="~/Desktop/code_projects/platform"
 BACKEND_GITHUB="Welley-Social/platform"
+OTHER_PR_REPOS="backend specs"
 
 TICKET_PREFIX="WLSY"
 TRACKER_URL="https://youtrack.welley.com"
@@ -222,6 +225,7 @@ MEMORY_DIR="<Claude Code: ~/.claude/projects/<memory folder>/memory, else empty>
 | `APP_REPO_DIR`, `SPECS_DIR`, `BACKEND_DIR` | The paths of step 2. |
 | `USER_PORTS` | The ports of your own `pnpm run local-apps`. The skills never touch them and take their own pairs from 3170. |
 | `MEMORY_DIR` | Claude Code only. Leave it empty for Codex and Antigravity. The folder is the path of the main checkout with each character that is not a letter or a digit changed to `-`. For `/Users/jdoe/Desktop/code_projects/web-apps`, the folder is `-Users-jdoe-Desktop-code-projects-web-apps`. Run `ls ~/.claude/projects/` after your first Claude Code session in `web-apps` to see it. |
+| `OTHER_PR_REPOS` | `"backend specs"` lets `/prs`, `--watch` and `/triage` also look after your open PRs in `platform` and `specs`, and turns on `/work --blocked`. Make it empty if you only work in web-apps. |
 | `IGNORED_CHECKS` | The `platform dependency` check waits for a platform PR. A merge of `develop` cannot fix it, so `/prs` does not merge for it. |
 
 The other values are the same for everybody in the team.
@@ -284,7 +288,7 @@ A typical day with five terminals, each in its own worktree. In Codex, type `$` 
 
 | Terminal | Command |
 | --- | --- |
-| 1 | `/work --returned`, then `/work` |
+| 1 | `/work --returned`, then `/work`, then `/work --blocked` |
 | 2 | `/prs --watch` |
 | 3 | `/triage developing`, then `/gaps` or `/e2e` |
 | 4 | `/feature WLSY-… <figma link>` |
@@ -298,6 +302,12 @@ A typical day with five terminals, each in its own worktree. In Codex, type `$` 
 - `/work` sends data-bridge tickets to `/bridge-ticket`. That skill is part of the web-apps
   repository, so it is there in every worktree.
 - `wf list` shows which terminal works on which ticket.
+- `/prs` names a platform PR `platform#4066` and a specs PR `specs#1034`. It works on them in
+  worktrees under `~/.claude-dev-workflow/worktrees/`. The platform tests need Docker. Without
+  Docker, CI runs them, and the report says so.
+- `/work --blocked` makes a small platform change for a blocked ticket in a platform draft PR. It
+  then builds web-apps on the schema of that PR (`OPENAPI_SCHEMA_FILE`) and opens the web-apps draft
+  PR with the `Openapi-Schema-PR:` trailer. At most 2 platform drafts wait.
 
 At the end of a run, a skill can propose changes to the skill files. They go into the installed
 files and into your clone of this repository. Review the diff in the clone and commit it, or open a

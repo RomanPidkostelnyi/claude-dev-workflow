@@ -9,7 +9,9 @@ the {{STAGE_FIELD}} changes. Do not ask.
 1. `search_issues`: `for: {{TRACKER_LOGIN}} {{STAGE_FIELD}}: {{{STAGE_IN_PROGRESS}}} #Unresolved sort by: created asc`,
    `customFieldsToReturn: []`, `limit` 20, all pages. Keep the sort, because a ticket that changes between two
    pages moves in the list. Remove duplicate keys. No ticket: say so and stop.
-2. `wf sync`, then in one call: `match-prs --local --authors me-bot <all keys>`. A draft counts as open.
+2. `wf sync`, then in one call: `match-prs --local --repos all --authors me-bot <all keys>`. A draft
+   counts as open. A PR of the app repository, or of a repository in `OTHER_PR_REPOS`
+   (`<repository name>#<n>`), counts.
 3. Open blockers: `search_issues`
    `for: {{TRACKER_LOGIN}} {{STAGE_FIELD}}: {{{STAGE_IN_PROGRESS}}} #Unresolved has: {depends on}`, all pages. For
    each of these tickets: `search_issues`
@@ -22,7 +24,7 @@ the {{STAGE_FIELD}} changes. Do not ask.
    1. `wf take <run> --tickets <key>`. Exit code 3: keep it.
    2. If the ticket has an open blocker, `update_issue` `{"{{STAGE_FIELD}}": "{{STAGE_BLOCKED}}"}`, list it under
       **Moved to {{STAGE_BLOCKED}}**, and go to step 6.
-   3. `match-prs --authors me-bot <key>` again. A PR appeared: keep it.
+   3. `match-prs --repos all --authors me-bot <key>` again. A PR appeared: keep it.
    4. Find the newest fix on `{{BASE_BRANCH}}`:
       `git log origin/{{BASE_BRANCH}} -1 -E --grep "{{TICKET_PREFIX}}-([0-9]+, *)*<n>([^0-9]|$)"`. If a fix exists
       and no failed QA comment is newer than it, `update_issue` `{"{{STAGE_FIELD}}": "{{STAGE_TESTING}}"}`, list it

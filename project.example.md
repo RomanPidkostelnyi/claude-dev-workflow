@@ -137,3 +137,47 @@ Where the backend clone keeps each kind of fact. `/gaps` and the reviewers use i
 
 - URL of the published schema: `https://example.com/openapi/develop-openapi.yaml`
 - Build against an unmerged backend PR: add the commit trailer `Openapi-Schema-PR: <n>`.
+
+## Backend changes
+
+`/prs` uses this section for the PRs of the backend repository, and `/work --blocked` for a small
+backend change. Both need `backend` in `OTHER_PR_REPOS` of `config.env`. Write "None." if the skills
+must not change the backend.
+
+- Backend ticket: the summary starts with `[backend]`.
+- Base branch: `develop`
+- Read first: `AGENTS.md`, `docs/REST_API.md` and the docs of the area.
+- Tool check: `java -version` gives version 21. If not, stop and ask the user to install it.
+- Checks: run each command in `wf slot heavy -- …`.
+
+  ```bash
+  ./gradlew spotlessApply
+  ./gradlew clean build -x test
+  ```
+
+- Tests: `./gradlew test --tests '<test classes>'`. They need Docker. If Docker is missing, CI runs
+  them. Say so in the report.
+- A failed CI check: read the log at the link of the check.
+- Merge commit: `git merge --no-ff -m "Merge develop into <branch>" origin/develop`
+- Fix commit: `<type>(<scope>): <what changes> (ABC-<n>)`, as the commits of the PR.
+- PR body: as "Pull request messages" in `AGENTS.md` says. Name each API change.
+- Small change (`/work --blocked`): about 5 non-test files or fewer, with a pattern that the backend
+  has already (a field on a response type, a query parameter, an enum value, an access check), and
+  no database migration.
+- Too big (for a PR fixer): more than about 5 non-test files, a database migration, or an API change
+  that the PR does not make already.
+- Reviewer: no business logic in a resource, the tests, and each API change in the PR body.
+- CI check: `Build`, at most 60 minutes.
+- App on a backend PR: the schema of PR `<pr>` is at `https://example.com/openapi/pull/<pr>.yaml`,
+  and `curl -fsSI <url>` must give 200. Build the API client on it with
+  `OPENAPI_SCHEMA_URL=<url> pnpm run codegen`. The commit has the trailer `Openapi-Schema-PR: <pr>`.
+  The PR body says: "This PR needs my-org/backend#<pr>. Merge the backend PR first." To go back to
+  the schema of the base branch, run `pnpm run codegen`.
+
+## Specs changes
+
+`/prs` uses this section for the PRs of the specs repository. It needs `specs` in `OTHER_PR_REPOS`
+of `config.env`. Write "None." if the skills must not change the specs.
+
+- Fix commit: `spec(<area>): <what changes> (ABC-<n>)`, as the commits of the PR. The body says why.
+- The specs repository has no CI. The checks are the full diff and the `cases` tool.

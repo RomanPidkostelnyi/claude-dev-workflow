@@ -39,6 +39,9 @@ def make_root(specs):
     with open(os.path.join(root, "config.env"), "w") as target:
         target.write(
             'GITHUB_LOGIN="me"\n'
+            'APP_GITHUB="example/app"\n'
+            'BACKEND_GITHUB="example/api"\n'
+            'OTHER_PR_REPOS="backend specs"\n'
             'BRANCH_PREFIX="me"\n'
             'TICKET_PREFIX="ABC"\n'
             'BASE_BRANCH="develop"\n'
@@ -77,6 +80,7 @@ prs = write([
     pr(4, "ABC-9614: pages", "me/ABC-9614", "Fixes [ABC-9614](x).\nPart of [ABC-7000](x)."),
     pr(5, "ABC-8000: other", "qa-bot/ABC-8000-x", "", "somebody-else"),
     pr(6, "ABC-8100: bot fix", "qa-bot/ABC-8100", "", "qa-bot"),
+    dict(pr(7, "fix(api): add the field (ABC-8200)", "me/ABC-8200-field"), repo="api"),
 ])
 
 
@@ -93,15 +97,17 @@ expect("other author is found by default", "#5", match("ABC-8000"))
 expect("other author is left out on request", "none", match("ABC-8000", "--authors", "me-bot"))
 expect("the bot counts as an author on request", "#6", match("ABC-8100", "--authors", "me-bot"))
 expect("the bot is left out for me only", "none", match("ABC-8100", "--authors", "me"))
+expect("a PR of another repository has its name", "api#7", match("ABC-8200", "--repos", "all"))
 
 
 def node(url, author, created, body="text"):
     return {"url": url, "createdAt": created, "body": body, "author": {"login": author}}
 
 
-def watch_data(general, threads=(), mergeable="MERGEABLE", draft=False, head="h1"):
+def watch_data(general, threads=(), mergeable="MERGEABLE", draft=False, head="h1", repo="app"):
     return write({"viewer": {"login": "me"}, "search": {"nodes": [{
         "number": 10, "isDraft": draft, "headRefName": "b", "headRefOid": head, "mergeable": mergeable,
+        "repository": {"name": repo},
         "commits": {"nodes": []}, "reviews": {"nodes": []}, "comments": {"nodes": list(general)},
         "reviewThreads": {"nodes": [{"id": t["url"], "isResolved": False, "comments": {"nodes": [t]}} for t in threads]},
     }]}})
@@ -158,6 +164,17 @@ expect("conflict on a draft runs", "run", action(root, conflict))
 ack(root, conflict)
 expect("the same conflict runs once", "nothing new", action(root, conflict))
 expect("unknown merge state is quiet", "nothing new", action(root, watch_data([], mergeable="UNKNOWN")))
+
+root = make_root(SPECS)
+other = watch_data([node("o1", "reviewer", "2026-01-03")], repo="api")
+line = call([BIN + "watch-prs", "once", "--data-file", other], root)
+expect("a PR of another repository has its name", "api#10", line.split("\t")[0])
+call([BIN + "watch-prs", "ack", "10", "--data-file", other], root)
+expect("an app PR number does not handle it", "run", action(root, other))
+call([BIN + "watch-prs", "ack", "api#10", "--data-file", other], root)
+expect("its own name handles it", "nothing new", action(root, other))
+app = watch_data([node("o1", "reviewer", "2026-01-03")])
+expect("an app PR keeps the number", "#10", call([BIN + "watch-prs", "once", "--data-file", app], root).split("\t")[0])
 
 cases = call([BIN + "cases", "page", "https://github.com/example/specs/blob/develop/Cases/Messages/Conversation%20list.md"])
 expect("web case is listed", True, "C106720\t" in cases)

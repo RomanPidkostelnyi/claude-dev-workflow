@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from wfconfig import CONFIG
+from wfconfig import CONFIG, other_pr_repos, repo_name
 
 ME = CONFIG["GITHUB_LOGIN"]
 BOT = CONFIG.get("QA_BOT_LOGIN", "")
@@ -14,6 +14,7 @@ BRANCH_PREFIX = CONFIG["BRANCH_PREFIX"]
 PREFIX = CONFIG["TICKET_PREFIX"].upper()
 BASE_BRANCH = CONFIG["BASE_BRANCH"]
 KEY = re.escape(PREFIX)
+PR_FIELDS = "number,title,headRefName,body,author,isDraft"
 RECENT_DAYS = 14
 OWNER_LINE = re.compile(r"^\W*(fixes|closes|resolves|part of)\b", re.I)
 
@@ -62,7 +63,8 @@ def find_open_prs(number, prs, authors):
             continue
         if number in owned_numbers(pr):
             state = "draft" if pr.get("isDraft") else "ready"
-            rows.append("#%d %s %s %s" % (pr["number"], pr["author"]["login"], state, pr["headRefName"]))
+            rows.append("%s#%d %s %s %s" % (pr.get("repo", ""), pr["number"], pr["author"]["login"], state,
+                                              pr["headRefName"]))
     return rows
 
 
@@ -107,6 +109,7 @@ def parse_args():
     parser.add_argument("--authors", choices=["all", "me", "me-bot"], default="all")
     parser.add_argument("--prs-file")
     parser.add_argument("--local", action="store_true")
+    parser.add_argument("--repos", choices=["app", "all"], default="app")
     return parser.parse_args()
 
 
@@ -117,8 +120,12 @@ def main():
         with open(args.prs_file) as source:
             prs = json.load(source)
     else:
-        prs = load_json(["gh", "pr", "list", "--state", "open", "--limit", "500", "--json",
-                         "number,title,headRefName,body,author,isDraft"])
+        prs = load_json(["gh", "pr", "list", "--state", "open", "--limit", "500", "--json", PR_FIELDS])
+        if args.repos == "all":
+            for slug in other_pr_repos():
+                for pr in load_json(["gh", "pr", "list", "-R", slug, "--state", "open", "--limit", "200",
+                                     "--json", PR_FIELDS]):
+                    prs.append(dict(pr, repo=repo_name(slug)))
     branches, worktrees, past_prs, taken = [], {}, {}, set()
     if args.local:
         branches = read_branches()
@@ -133,7 +140,6 @@ def main():
     for key in args.keys:
         number = re.sub(r"\D", "", key)
         fields = [PREFIX + "-" + number, "open_pr=" + ("; ".join(find_open_prs(number, prs, authors)) or "none")]
-
         if args.local:
             mine = [row for row in branches if number in numbers_in_branch(row[0])]
             unfinished = [name for name, tip, committed in mine

@@ -24,3 +24,14 @@ def split_names(text):
 
 
 CONFIG = read_config()
+
+
+REPO_SETTINGS = {"backend": "BACKEND_GITHUB", "specs": "SPECS_GITHUB"}
+
+
+def repo_name(slug):
+    return slug.split("/")[-1]
+
+
+def other_pr_repos():
+    return [CONFIG[REPO_SETTINGS[key]] for key in CONFIG.get("OTHER_PR_REPOS", "").split()]

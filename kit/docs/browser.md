@@ -33,8 +33,15 @@ Read `accounts.md`. If a case needs an account that is not there, its result is 
 `--video` or `--check full`, ask the user to log in once on `http://localhost:<host port>`, and run
 `wf need`.
 
-Check the login before the first unit. If the page asks to log in and the secrets option is off,
-run `wf need` and ask the user to log in at once. Do the work that needs no browser while you wait.
+Check the login before the first unit. Read the flags of the Playwright MCP:
+`ps -o command= -p <playwright-mcp pid>`. If `--secrets` is missing, the login by name cannot work.
+Then run `wf need` and ask the user at once to log in in the browser window that Playwright controls
+(Chrome shows "controlled by automated test software"), not in another browser. Do the work that
+needs no browser while you wait.
+
+If a session is open and the secrets option is off, do not log it out. Read the user in the account
+menu and use that account. If it has no data for a case (for example no group of its own), create
+the data through the API with a 15 s limit, and delete it at the end.
 
 ## Check
 

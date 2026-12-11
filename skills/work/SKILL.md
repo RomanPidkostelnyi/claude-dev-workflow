@@ -1,6 +1,6 @@
 ---
 name: work
-description: Fix {{TICKET_PREFIX}} tickets and open draft PRs, fully autonomous. No argument - the user's {{STAGE_TODO}}, without big tickets. Ticket keys, tracker URLs or pasted tickets - exactly these. `--simple` - only small tickets. `--returned` - tickets that QA returned, in {{STAGE_IN_PROGRESS}} or {{STAGE_TODO}}, with one stop at the plan. `--all` - also big tickets. `--limit N` (default 8) stops when N drafts wait. `--video` records the browser check. Each ticket is checked against the test cases of the specs repo, reviewed, and checked for conflicts with open PRs. Use when the user says "work", "go through my todo", "fix the simple ones", "do these tickets", "fix {{TICKET_PREFIX}}-1234", "fix my in-progress tickets", "fix the reopened tickets" or "fix what QA returned". For one new feature with a design, use feature. For e2e tickets, use e2e.
+description: Fix {{TICKET_PREFIX}} tickets and open draft PRs, fully autonomous. No argument - the user's {{STAGE_TODO}}, without big tickets. Ticket keys, tracker URLs or pasted tickets - exactly these. `--simple` - only small tickets. `--returned` - tickets that QA returned, in {{STAGE_IN_PROGRESS}} or {{STAGE_TODO}}, with one stop at the plan. `--blocked` - {{STAGE_BLOCKED}} tickets that wait for a small backend change - a backend draft PR, then the app draft PR, one stop at the plan. `--all` - also big tickets. `--limit N` (default 8) stops when N drafts wait. `--video` records the browser check. Each ticket is checked against the test cases of the specs repo, reviewed, and checked for conflicts with open PRs. Use when the user says "work", "go through my todo", "fix the simple ones", "do these tickets", "fix {{TICKET_PREFIX}}-1234", "fix my in-progress tickets", "fix the reopened tickets", "fix what QA returned", "do my blocked" or "do the backend too". For one new feature with a design, use feature. For e2e tickets, use e2e.
 ---
 
 # Work
@@ -21,6 +21,7 @@ of this skill.
 | `{{TICKET_PREFIX}}-…`, URLs, pasted tickets | Only these. The user chose them: no size limit, and no draft limit |
 | `--simple` | Only small tickets, quick review, scope guard of about 5 non-test files |
 | `--returned` | Follow `returned.md` instead of the steps below |
+| `--blocked` | Follow `blocked.md` instead of the steps below. Limit: 2 backend drafts, also for named tickets |
 | `--all` | Also big tickets |
 | `--count N` | At most N units |
 | `--limit N` | Stop when N draft PRs of the user wait. Default 8 |

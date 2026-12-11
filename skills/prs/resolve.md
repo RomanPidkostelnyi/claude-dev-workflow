@@ -12,12 +12,16 @@ Run the collector from the repository root. It fetches `{{BASE_BRANCH}}`, the PR
 base branches, so do not fetch again.
 
 ```bash
-bash ~/.claude-dev-workflow/skills/prs/collect.sh <scratchpad>/pr-comments [--fix-tests] [PR numbers]
+bash ~/.claude-dev-workflow/skills/prs/collect.sh <scratchpad>/pr-comments [--fix-tests] [PRs]
 ```
 
-Without PR numbers, it uses each open PR of the user, also the drafts. For a draft that the user
-did not name, only the conflict, the build and (with `--fix-tests`) a current test result count. It
-writes one JSON file for each PR and prints one line for each PR:
+Without PRs, it uses each open PR of the user in the app repository and in each repository of
+`OTHER_PR_REPOS` of `config.env`, also the drafts. Name a PR of the app repository as `5740`, and a
+PR of another repository as `<repository name>#<n>`, for example `api#4066`. Each output line
+starts with this name, and this skill calls it `<PR>`. For a draft that the user did not name, only
+the conflict, the build and (with `--fix-tests`) a current test result count. It writes one JSON
+file for each PR (`pr-<n>.json`, or `<repository name>-pr-<n>.json`) and prints one line for each
+PR:
 
 - `threads`: the unresolved review threads where the last comment is not by the user.
 - `general`: the review bodies and the conversation comments of other persons that are newer than
@@ -31,7 +35,8 @@ writes one JSON file for each PR and prints one line for each PR:
   commits. `dirty:<path>` is a worktree with changes that are not committed.
 - `tests`: the test result in `{{RECORDINGS_DIR}}/<branch without {{BRANCH_PREFIX}}/>/result.md`.
   `current:<path>` is a Pass or Fail result of the head of the PR. `old:<sha>` is a result of an
-  earlier commit. `none` is no Pass or Fail result. `off` is a run without `--fix-tests`.
+  earlier commit. `none` is no Pass or Fail result. `off` is a run without `--fix-tests`, and each
+  PR of another repository.
 
 The first line has `old_tests`: the draft PRs that are not in the run because their test result is
 old.
@@ -63,6 +68,7 @@ Then sort each PR into one of these results:
 | ----------------------------------------------- | --------------------------------------------------------- |
 | `local` is not `none`                           | Skip: local work is not pushed. Name the state and path.  |
 | Taken: `wf take <run> --branch <branch>` gives exit code 3 | Skip: another terminal works on it. Give the line. |
+| PR of another repository, and `wf check {{TICKET_PREFIX}}-<n>` of its ticket gives exit code 3 | Skip: another terminal works on the ticket, maybe on its app PR. Give the line. |
 | `threads=0`, `general=0`, no merge is needed and no test problems | Skip: no open comments, no conflict, no test problems, and the build passes. |
 | Draft that the user did not name, no merge is needed and no test problems | Skip: draft. |
 | `more_threads=true`                             | Run, and say in the report that the list can be partial.  |
@@ -80,16 +86,29 @@ have test problems, and which PRs are skipped. Then continue at once.
 
 ## 2. Start the fixers
 
-Start one fixer for each PR with the result "Run": a fresh agent in its own worktree
-(`agents.md`), named `Fix comments #<n>`, with this prompt:
+For a PR of another repository, make its worktree first, in the main session. `<clone>` is `clone`
+in the comments file. If the path exists, add `-<MMDD-HHMM>` to it.
+
+```bash
+git -C <clone> worktree add --detach ~/.claude-dev-workflow/worktrees/<repository name>/prs-<n> origin/<branch>
+```
+
+Start one fixer for each PR with the result "Run", named `Fix comments <PR>`. For a PR of the app
+repository, it is a fresh agent in its own worktree (`agents.md`). For a PR of another repository,
+it is a fresh agent without its own worktree, because it uses the worktree that you made. The
+prompt:
 
   > Read `~/.claude-dev-workflow/skills/prs/briefs.md`, the sections "Rules for all agents" and "Fixer agent",
   > and follow them.
-  > PR: `#<n>`. Branch: `<branch>`. Base: `<base>`. Comments file: `<path of pr-<n>.json>`.
+  > PR: `<PR>`. Branch: `<branch>`. Base: `<base>`. Comments file: `<path of the JSON file of the PR>`.
   > Merge base: `<yes or no>`. Reason: `<mergeable=CONFLICTING, build=FAILURE (<failed checks>), or none>`.
   > Test result: `<path of result.md if the PR has test problems, or none>`.
   > Specs: `<specs commit>`. Backend: `<backend commit>`. Draft: `<yes or no>`. For a draft that the
   > user did not name, ignore `threads` and `general`.
+
+  For a PR of another repository, add this line to the prompt:
+
+  > Repo: `<repo of the comments file>`. Worktree: `<the path of the worktree that you made>`.
 
 Start at most N fixers at the same time. A slot stays busy until the fixer reports the end of its
 PR. When a slot is free, start the next PR. Write the ID or name of each fixer in the status file,
@@ -99,19 +118,21 @@ because a message to the agent needs it.
 
 When a fixer reports `Ready for review` or `Replies only`:
 
-1. Start one reviewer: a fresh agent in this folder, named `Review comments #<n>`, with this
+1. Start one reviewer: a fresh agent in this folder, named `Review comments <PR>`, with this
    prompt:
 
    > Read `~/.claude-dev-workflow/skills/prs/briefs.md`, the sections "Rules for all agents" and "Reviewer
    > agent", and follow them.
-   > Worktree: `<path>`. PR: `#<n>`. Base: `<base>`. PR head before the fixes: `<head>`.
+   > Worktree: `<path>`. PR: `<PR>`. Base: `<base>`. PR head before the fixes: `<head>`.
    > Merge commit: `<the SHA from the report of the fixer, or none>`.
-   > Comments file: `<path of pr-<n>.json>`. Test result: `<the same path or none>`.
+   > Comments file: `<path of the JSON file of the PR>`. Test result: `<the same path or none>`.
    > Report of the fixer: `<the report of the fixer, without changes>`
+
+   For a PR of another repository, add the `Repo:` line of the fixer prompt.
 
 2. When the reviewer reports, send the findings to the fixer ("Message an agent" in `agents.md`):
 
-   > Review of `#<n>`. Your worktree is `<path>`. Run every command there.
+   > Review of `<PR>`. Your worktree is `<path>`. Run every command there.
    > Findings: `<the findings without changes, or "No findings">`
    > Follow "After the review" in the "Fixer agent" section.
 
@@ -130,20 +151,24 @@ When the fixer reports the end of its PR:
 
 1. Write the commit, the result table and the reply links in the status file.
 2. If the fixer reports `Push rejected`, someone pushed to the branch after the collection. Run
-   `git fetch origin <branch>`. Then send the fixer this message:
+   `git fetch origin <branch>`, or `git -C <clone> fetch origin <branch>` for a PR of another
+   repository. Then send the fixer this message:
 
    > `origin/<branch>` is fetched. Run `git rebase --rebase-merges origin/<branch>` in your
    > worktree. Do the Verify steps again, then continue at step 2 of "After the review".
 
    `--rebase-merges` keeps the merge commit of the base branch. If the rebase has conflicts, the
    fixer stops. Keep its worktree, and report it to the user.
-3. Run `wf release <run> --branch <branch>`, and `watch-prs ack <n> --until <start time>`, so that
+3. Run `wf release <run> --branch <branch>`, and `watch-prs ack <PR> --until <start time>`, so that
    a watch does not start the same items again.
 4. Remove the worktree of the PR when the push is done. The commit stays on origin.
 
    ```bash
    git worktree remove --force <path>
    ```
+
+   For a PR of another repository, run `git -C <clone> worktree remove <path>`, without `--force`.
+   If git refuses because the worktree has changes, keep it and report it.
 
    Follow "Own worktree" in `agents.md`. Try a locked worktree again at the end, and report the
    worktrees that stay locked.
@@ -168,6 +193,7 @@ Then report this table:
 | [#5373](<url>) | 2 | 1 | 0 | 1 | 0 | – | `abc1234` | Pushed, 1 thread resolved |
 | [#5401](<url>) | 0 | – | – | – | – | 3 conflicts | `def5678` | Pushed, build pending |
 | [#5324](<url>) | 0 | – | – | – | – | – | – | Skipped: local work not pushed (ahead:40) |
+| [api#4066](<url>) | 2 | 2 | 0 | 0 | 0 | clean | `0a1b2c3` | Pushed, CI runs the tests |
 ```
 
 "Fixed" counts Valid, Partly valid and Already fixed, also the build items `B1`, `B2` … and the

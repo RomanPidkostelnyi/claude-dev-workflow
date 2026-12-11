@@ -215,3 +215,62 @@ The backend is `Welley-Social/platform` (Quarkus and Kotlin).
   file.
 - Build against an unmerged platform PR: add the commit trailer `Openapi-Schema-PR: <n>`. See
   `agents_docs/BACKEND_OPENAPI_SCHEMA.md`.
+
+## Backend changes
+
+`/prs` uses this section for the PRs of `Welley-Social/platform`, and `/work --blocked` for a small
+platform change. The platform is a Kotlin and Quarkus server.
+
+- Backend ticket: the summary starts with `[platform]` or `[backend]`.
+- Base branch: `develop`
+- Read first: the platform `AGENTS.md`, `agents_docs/REST_API.md`, `agents_docs/WEB_APPS_IMPACT.md`
+  and the docs of the area.
+- Tool check: `/usr/libexec/java_home -v 21` must give a path. If not, stop and ask the user to run
+  `brew install --cask temurin@21`.
+- Checks: run each command in `wf slot heavy -- …`. If a command runs longer than the timeout of the
+  shell tool, run it in the background.
+
+  ```bash
+  ./gradlew spotlessApply
+  ./gradlew clean build -x test -x spotlessCheck
+  ```
+
+- Tests: they need Docker. On a machine without Docker, CI runs them. Say so in the report, and in
+  the PR body: "The tests did not run on the local machine; CI runs them."
+- A failed CI check: the TeamCity log is often not readable. Read the description of the check with
+  `gh pr checks <n> -R Welley-Social/platform`. It can name the test classes that the `Test-Scope:`
+  trailer misses.
+- Merge commit: `git merge --no-ff -m "Merge develop into <branch>" origin/develop`. If you resolved
+  a conflict, add `-m "Test-Scope: <tests of the resolved code>"`.
+- Fix commit: `<type>(<scope>): <what changes> (WLSY-<n>)`, as the commits of the PR. No emoji. The
+  last paragraph has the `Test-Scope:` trailer of the platform `AGENTS.md`, then the attribution
+  lines.
+- PR body: as "Pull request messages" in the platform `AGENTS.md` says. Name each API change and the
+  web-apps ticket.
+- Small change (`/work --blocked`): all of these are true.
+  - About 5 non-test files of the platform or fewer.
+  - The platform has the same pattern already, for example a field on a DTO, a query parameter, an
+    enum value, an access check, a field of a WebSocket event, or an endpoint next to similar
+    endpoints.
+  - No database migration, no ActivityPub (federation) change, no new worker, and no cache or Redis
+    change.
+- Too big (for a PR fixer): more than about 5 non-test files, a database migration, an ActivityPub
+  change, a new worker, a cache or Redis change, or a REST API change that the PR does not make
+  already.
+- Reviewer: the rules of the platform `AGENTS.md`. No business logic in a resource, the SQL rules,
+  the tests, the `Test-Scope:` trailer, and each API change in the PR body.
+- CI check: `Platform PR`, at most 90 minutes.
+- App on a backend PR: `agents_docs/BACKEND_OPENAPI_SCHEMA.md` of web-apps gives the schema URL of
+  platform PR `<pr>` (`…/openapi/branches/pull/<pr>-openapi.yaml`). `curl -fsSI <url>` must give 200.
+  Build the API client on it with `OPENAPI_SCHEMA_FILE=<url> pnpm run build:api`. The commit has `Openapi-Schema-PR: <pr>` in its
+  last paragraph, before the attribution lines (`agents_docs/BACKEND_OPENAPI_SCHEMA.md`). The PR
+  body says: "This PR needs Welley-Social/platform#<pr>. Merge the platform PR first." To go back to
+  the schema of `develop`, run `pnpm run build:api` without `OPENAPI_SCHEMA_FILE`.
+
+## Specs changes
+
+`/prs` uses this section for the PRs of `Welley-Social/specs`. The repository holds the spec pages
+(Markdown) and the test cases (YAML). It has no `AGENTS.md` and no CI.
+
+- Fix commit: `spec(<area>): <what changes> (WLSY-<n>)`, as the commits of the PR. The body says
+  why, then the attribution lines.
