@@ -287,7 +287,7 @@ The skills learn from their runs, but they never change themselves without you. 
     project.md                   the facts of your repository (your copy of project.example.md)
     verify.md review.md cases.md browser.md ship.md accounts.md
   bin/                           tools the skills call
-    wf                           claims, slots, port pairs, `wf sync`, `wf need`
+    wf                           claims, slots, port pairs, `wf sync`, `wf need`, `wf login`
     match-prs                    finds open PRs and unfinished branches for ticket keys
     watch-prs                    waits for new PR activity without using tokens
     cases                        reads test cases from the specs repository
@@ -317,8 +317,8 @@ The skills learn from their runs, but they never change themselves without you. 
   (`search_issues`, `get_issue`, `update_issue`, `add_issue_comment`, `create_issue`,
   `link_issues`). The queries use the YouTrack search syntax. Another tracker needs changes in the
   tracker calls of the skill files.
-- The Playwright MCP server for the browser checks, started with `--caps=devtools` for video and
-  with `--secrets` for logins from `accounts.env`.
+- The Playwright MCP server for the browser checks, started with `--caps=devtools` for video. Add
+  `--secrets <ACCOUNTS_FILE>` only when the app has no login API (`LOGIN_URL` empty).
 - Optional: the Figma MCP server for `/feature` and `/gaps`.
 - Optional: a local clone of a specs repository and of the backend repository. `/gaps` needs both.
 
@@ -392,6 +392,13 @@ expanded.
 | `USER_PORTS` | The ports your own dev server uses. The skills never touch them. |
 | `RECORDINGS_DIR` | Where the browser check videos and the `/prs --test` results go. |
 | `MEMORY_DIR` | The Claude Code memory folder of the app repository, where your decisions per ticket live. Can be empty, for example in Codex and Antigravity. |
+| `ACCOUNTS_FILE` | The file with the test accounts, as `<ACCOUNT>_USER=…` and `<ACCOUNT>_PASS=…` lines. It can be the env file of your e2e tests. |
+| `DEFAULT_ACCOUNT` | The account of a browser check that needs no special account, for example `USER1`. |
+| `LOGIN_URL` | The login endpoint of the test server. `wf login` sends a JSON `POST` to it. Empty: the agent logs in through the login form, with Playwright `--secrets`. |
+| `LOGIN_FIELDS` | The JSON names of the user and the password in the login request, for example `email password`. |
+| `LOGIN_TOKEN_FIELD` | Where the login answer has the token, as a dotted path, for example `token` or `data.sessionKey`. Comma separated alternatives are tried in order. |
+| `LOGIN_CHECK_URL` | An endpoint that answers 200 to `Authorization: Bearer <token>` while the token is valid. |
+| `LOGIN_COOKIE` | The cookie that the app reads the token from. |
 
 ## Repository facts: `project.md`
 
@@ -409,6 +416,7 @@ name:
 | Risky areas | Areas that are never "small" and that a fixer must not change alone. |
 | Hand-off rules | Ticket kinds that belong to another skill of yours. |
 | Local apps, Browser notes | App names, servers, the start command, and tips for the browser check. |
+| Test accounts | The servers that have the test accounts, and which account a case uses. |
 | E2e | Test folder conventions, the run and type check commands, the server check, the reviewer. |
 | Backend map | Where the backend clone keeps endpoints, types, errors, permissions and events. |
 | Published API schema | The URL of the published API schema, and how to build against an unmerged backend PR. |
@@ -433,9 +441,21 @@ Without a specs repository, the skills use the ticket text as the test case list
 
 ## Test accounts for the browser check
 
-Put logins in `~/.claude-dev-workflow/accounts.env` as `<FOLDER>_<ROLE>_LOGIN` and
-`<FOLDER>_<ROLE>_PASSWORD`, where the folder is the worktree folder in capitals. The skills only
-read the names. Playwright puts in the values when it is started with `--secrets`. See
+The agents log in by themselves and never ask you to log in. Put the accounts in the file of
+`ACCOUNTS_FILE` as `<ACCOUNT>_USER=…` and `<ACCOUNT>_PASS=…` lines. It can be the env file of your
+e2e tests. The "Test accounts" section of `project.md` says which account a case uses.
+
+- With `LOGIN_URL`: `wf login http://localhost:<port> --account USER2` logs in one time through the
+  API and keeps the token in `~/.claude-dev-workflow/state/`, a file that only you can read. The
+  next call checks the token with `LOGIN_CHECK_URL` and logs in again only when the token is no
+  longer valid. All terminals share one token for each account, so a server limit on the sessions
+  of an account is no problem. `wf login` writes a small Playwright snippet that sets
+  `LOGIN_COOKIE` from the token file. The agent runs it with `browser_run_code_unsafe`, so no
+  password or token is ever in the conversation.
+- Without `LOGIN_URL`: the agent types the names `USER1_USER` and `USER1_PASS` into the login form.
+  Playwright puts in the values when it is started with `--secrets <ACCOUNTS_FILE>`.
+
+If the login fails, the cases that need it are Not checked, and the report says why. See
 `kit/docs/accounts.md`.
 
 ## Tests of the tools

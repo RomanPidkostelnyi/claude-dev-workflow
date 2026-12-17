@@ -10,7 +10,8 @@ Only one agent of a session uses the browser at a time. In one session, other un
 
 1. Apps: each app that changed, plus each app where the ticket shows. Use the app names of the
    "Local apps" section of `project.md`. Server: `--server`, else `{{DEFAULT_SERVER}}`. Use only a
-   server that `project.md` names.
+   server that `project.md` names. The "Test accounts" section of `project.md` says which servers
+   have the accounts.
 2. Read the listeners on the ports of the user ({{USER_PORTS}}) and their folder
    (`lsof -a -p <pid> -d cwd`). If the runner of the user serves **this** folder, it already shows
    this branch: use its ports if its server and apps fit (`ps eww <pid>`), else ask the user once.
@@ -29,19 +30,10 @@ Only one agent of a session uses the browser at a time. In one session, other un
 
 ## Log in
 
-Read `accounts.md`. If a case needs an account that is not there, its result is Not checked. With
-`--video` or `--check full`, ask the user to log in once on `http://localhost:<host port>`, and run
-`wf need`.
-
-Check the login before the first unit. Read the flags of the Playwright MCP:
-`ps -o command= -p <playwright-mcp pid>`. If `--secrets` is missing, the login by name cannot work.
-Then run `wf need` and ask the user at once to log in in the browser window that Playwright controls
-(Chrome shows "controlled by automated test software"), not in another browser. Do the work that
-needs no browser while you wait.
-
-If a session is open and the secrets option is off, do not log it out. Read the user in the account
-menu and use that account. If it has no data for a case (for example no group of its own), create
-the data through the API with a 15 s limit, and delete it at the end.
+Log in yourself with an account of `ACCOUNTS_FILE`, as `accounts.md` says. Never ask the user to log
+in, and never run `wf need` for a login. Log in before the first unit. If a case needs an account
+that is not there, its result is Not checked. If the account has no data for a case (for example no
+group of its own), create the data through the API with a 15 s limit, and delete it at the end.
 
 ## Check
 
@@ -56,7 +48,7 @@ the data through the API with a 15 s limit, and delete it at the end.
 7. Give every `fetch` in `browser_evaluate` an AbortController with a 15 s limit. A request that
    never ends blocks the MCP for the whole session.
 8. If the MCP hangs, end only the Chrome whose parent is the `playwright-mcp` process of this
-   session. Then log in again.
+   session. Then log in again, as `accounts.md` says.
 9. `browser_wait_for` reads only the top page. For text inside an iframe, use
    `browser_run_code_unsafe` with a frame locator.
 
@@ -74,7 +66,7 @@ the data through the API with a 15 s limit, and delete it at the end.
    A second tab gives `…-2.webm`. Delete the video of an older commit of the same ticket and branch
    only if this run made it. With two tabs open, a recording gives one file per tab (`<name>.webm`,
    `<name>-1.webm`). Find the file of the active tab by a frame and delete the other one.
-5. Never show a login form with a typed password in a video: log in before the recording.
+5. Log in before the recording, as `accounts.md` says. Never show a login form in a video.
 
 ## Stop
 

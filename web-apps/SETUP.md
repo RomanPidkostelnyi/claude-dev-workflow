@@ -70,10 +70,8 @@ differs.
   Give it the YouTrack scope and copy the token. Your YouTrack login (for example `jane.doe`) is on
   the same profile page. You need it in step 5.
 - **Playwright:** `--caps=devtools` is needed for the video recording. Without it, the skills check
-  in the browser but record nothing. Optional: add `--secrets ~/.claude-dev-workflow/accounts.env`.
-  Then the skills can log in with the test accounts of step 6 without ever seeing a password.
-  Without it, you log in by hand once in each worktree when a skill asks. Playwright keeps one
-  browser profile for each folder, so the login stays.
+  in the browser but record nothing. The skills log in by themselves with `wf login` and the
+  accounts of step 6, so you never log in for them and Playwright needs no `--secrets`.
 - Restart the tool, or start a new session, after a change of the MCP config.
 
 ### Claude Code
@@ -215,6 +213,14 @@ DEFAULT_SERVER="test"
 USER_PORTS="3000 3001"
 RECORDINGS_DIR="~/Desktop/qa-recordings"
 MEMORY_DIR="<Claude Code: ~/.claude/projects/<memory folder>/memory, else empty>"
+
+ACCOUNTS_FILE="~/Desktop/code_projects/web-apps/e2e/.env"
+DEFAULT_ACCOUNT="USER4"
+LOGIN_URL="https://test.allroads.social/api/v1/accounts/authenticate/email"
+LOGIN_FIELDS="login password"
+LOGIN_TOKEN_FIELD="sessionKey,token.sessionKey"
+LOGIN_CHECK_URL="https://test.allroads.social/api/v1/accounts/profile"
+LOGIN_COOKIE="auth_token"
 ```
 
 | Value | Where it comes from |
@@ -227,34 +233,21 @@ MEMORY_DIR="<Claude Code: ~/.claude/projects/<memory folder>/memory, else empty>
 | `MEMORY_DIR` | Claude Code only. Leave it empty for Codex and Antigravity. The folder is the path of the main checkout with each character that is not a letter or a digit changed to `-`. For `/Users/jdoe/Desktop/code_projects/web-apps`, the folder is `-Users-jdoe-Desktop-code-projects-web-apps`. Run `ls ~/.claude/projects/` after your first Claude Code session in `web-apps` to see it. |
 | `OTHER_PR_REPOS` | `"backend specs"` lets `/prs`, `--watch` and `/triage` also look after your open PRs in `platform` and `specs`, and turns on `/work --blocked`. Make it empty if you only work in web-apps. |
 | `IGNORED_CHECKS` | The `platform dependency` check waits for a platform PR. A merge of `develop` cannot fix it, so `/prs` does not merge for it. |
+| `ACCOUNTS_FILE` | The `e2e/.env` of your main checkout. Change the path if your main checkout is in another folder. The `LOGIN_…` values are the same for everybody. |
 
 The other values are the same for everybody in the team.
 
-## 6. Test accounts (optional)
+## 6. Test accounts
 
-The browser checks need accounts on the test servers. Make three accounts for each worktree: an
-owner, a member and a second user. Write them to `~/.claude-dev-workflow/accounts.env` after the
-install (step 7), and make the file private:
+The browser checks and `/e2e` use the same accounts: `e2e/.env` of the main checkout. Get the file
+from the team (the format is in `e2e/.env.example`) and put it in the main checkout. The skills copy
+it into a worktree when e2e needs it.
 
-```bash
-WEB_APPS_1_OWNER_LOGIN=…
-WEB_APPS_1_OWNER_PASSWORD=…
-WEB_APPS_1_MEMBER_LOGIN=…
-WEB_APPS_1_MEMBER_PASSWORD=…
-WEB_APPS_1_SECOND_LOGIN=…
-WEB_APPS_1_SECOND_PASSWORD=…
-```
-
-```bash
-chmod 600 ~/.claude-dev-workflow/accounts.env
-```
-
-The name starts with the worktree folder in capitals, with `_` for `-` (`web-apps-1` →
-`WEB_APPS_1`). Each worktree uses only its own accounts, so two terminals never log out each other.
-The skills read only the names, never the values.
-
-For `/e2e`, get `e2e/.env` from the team (the format is in `e2e/.env.example`) and put it in the main
-checkout. The skills copy it into a worktree when they need it.
+The skills never read the passwords. `wf login` reads the file, logs in through the API of the
+`test` server, and keeps the token in `~/.claude-dev-workflow/state/`, a file that only you can read.
+All terminals share this token, so they do not log out each other. The accounts exist only on
+`test`. On another server, the cases that need a login are Not checked. The "Test accounts" section
+of `web-apps/project.md` says which account a case uses.
 
 ## 7. Install
 
@@ -319,7 +312,6 @@ Only for a machine with the older personal setup in `~/.welley-workflow`. Finish
 running session first, because their claims stay in the old folder.
 
 ```bash
-mv ~/.welley-workflow/accounts.env ~/.claude-dev-workflow/accounts.env
 cp ~/.welley-workflow/runs/*.md ~/.claude-dev-workflow/runs/
 ```
 

@@ -93,9 +93,9 @@ browser check. For each group:
    together.
 2. Write the apps of the browser check: each app that the plan changes, plus each app where a
    symptom shows. Use the app names of the "Local apps" section of `project.md`.
-3. Choose the server: `--server`, or else the server of most verify comments of the run. If the
-   user gives no server, use that one. Use one server for the whole run, because the browser keeps
-   one login for `localhost`.
+3. Choose the server: `--server`, or else `{{DEFAULT_SERVER}}`. The server must have the test
+   accounts ("Test accounts" in `project.md`). Use one server for the whole run, because the browser
+   keeps one login for `localhost`.
 
 ### 1.7 Status file
 
@@ -109,7 +109,7 @@ file and `parallel.md` again before you continue.
 Use this format:
 
 ```markdown
-Server for the browser checks: `staging` (5 of 7 verify comments).
+Server for the browser checks: `{{DEFAULT_SERVER}}`. Login: `wf login`, the test accounts.
 Recordings: `{{RECORDINGS_DIR}}/<branch name without {{BRANCH_PREFIX}}/>/`.
 
 | Group | Tickets | FE | Backend | Other ticket | Decision | Verdict |
@@ -153,8 +153,7 @@ Then ask in your reply:
 
 - which tickets or scenarios to exclude;
 - what to change in the groups or in the plans;
-- which "Returned too soon" tickets to move to {{STAGE_TESTING}} with the proposed comment;
-- the server, if `--server` was not given and the verify comments do not agree.
+- which "Returned too soon" tickets to move to {{STAGE_TESTING}} with the proposed comment.
 
 Do not use a multiple-choice question tool ("Questions to the user" in `agents.md`). Do not choose a default.
 Do not start Part 2 until the user answers.

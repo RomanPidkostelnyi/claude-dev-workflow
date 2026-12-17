@@ -48,10 +48,8 @@ testers share one browser, one worktree and one pair of ports.
    > Worktree: `<check worktree>`. Server: `<server>`. Run: `<run>`. Specs: `<specs commit>`.
    > Recordings: `<recordings folder>`. Runner log: `<scratchpad>/pr-<n>-local-apps.log`.
 
-3. If the tester reports `Needs login`, its runner stays up. Ask the user to log in on
-   `http://localhost:<host port>` in the Playwright browser window. This is the only question of the
-   run. When the user answers, send the tester a message to continue. The browser keeps the login
-   for the next PRs.
+3. The tester logs in itself with the test accounts, as `~/.claude-dev-workflow/docs/accounts.md`
+   says. Never ask the user to log in.
 4. When the tester reports, write `result.md` in the recordings folder: the PR number and URL, the
    head commit as a line `- Head: <sha>`, the date and time, the server, the apps, the result as a
    line `- Result: <result>`, and the report of the tester without changes. Then add or replace
@@ -126,7 +124,7 @@ record each check. You already ran the setup. Each of your checks is one row, wi
 Return this, with the line `PR: #<n>. Head: <sha>.` first, and no other text:
 
 ```markdown
-Status: Checked | Needs login | Runner failed: <error>
+Status: Checked | Runner failed: <error>
 Server: <server>. Apps: <apps>. Ports: <host port>/<apps port>. Runner PID: <pid, or stopped>.
 
 | Ticket | Case | Result | What the video shows |

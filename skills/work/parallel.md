@@ -19,8 +19,7 @@ session while a verifier works.
    - **Verifier:** put the unit in the browser queue. One verifier at a time: a fresh agent in this
      folder, with `cases.md` and `browser.md`, and with the worktree, branch, commit, server, apps, run,
      recording on or off, and the Check steps. It edits nothing and returns one row for each case.
-   If it reports `Needs login`, its runner stays up: ask the user, run `wf need`, then send a
-   message to continue.
+     It logs in itself, as `accounts.md` says. Never ask the user to log in.
 4. Send both results to the fixer ("Message an agent" in `agents.md`): "Check of `<unit>`. Your worktree is `<path>`.
    Review: `<findings>`. Browser: `<rows>`. Follow 'After the check'."
 5. `Ready for recheck: …`: one more browser check for these rows only, then send the rows with

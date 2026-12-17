@@ -140,6 +140,25 @@ If the PR changes a file in a `locales` or `locales-meta` folder, also run
 - The browser keeps one login for `localhost`, so use one server for a whole run.
 - A text check in another language passes and proves nothing. Look at a screenshot.
 
+## Test accounts
+
+- Only the `test` server has the accounts of `e2e/.env`. On another server, the cases that need a
+  login are Not checked.
+- Accounts:
+
+  | Account | Use it for |
+  | --- | --- |
+  | `USER4` | The default user. |
+  | `USER5` | A second user, when a case needs two users. `USER3` is a third user. |
+  | `MOD1` | A moderator case. `MOD2` is a second moderator. |
+  | `ADMIN` | A page of the `admin` app. |
+  | `USER1` | Only a case that needs its data, for example a group `e2e_forum_*`. |
+
+- An account keeps 8 sessions. Each login over the limit ends the oldest session. The e2e suite
+  logs in with `USER1`, `USER2` and `ADMIN` many times, thus a session of these accounts can end
+  after some minutes while an e2e run goes on. The e2e suite does not use `USER4`, `USER5`, `MOD1`
+  and `MOD2`.
+
 ## E2e
 
 - Test folder: `e2e/tests/ui`. Specs in `tests/ui/specs/<area>/`, page objects in `tests/ui/pages/`

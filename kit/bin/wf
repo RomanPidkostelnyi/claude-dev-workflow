@@ -8,6 +8,9 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from wfconfig import CONFIG, ROOT
 
@@ -26,6 +29,14 @@ REPOS = {name: path for name, path in REPO_PATHS.items() if path}
 AGENT_PROCESS_NAMES = ("claude", "codex", "antigravity", "agy", "gemini")
 EXIT_TAKEN = 3
 SYNC_MAX_AGE_SECONDS = 600
+ACCOUNTS_FILE = CONFIG.get("ACCOUNTS_FILE", "")
+DEFAULT_ACCOUNT = CONFIG.get("DEFAULT_ACCOUNT", "")
+LOGIN_URL = CONFIG.get("LOGIN_URL", "")
+LOGIN_FIELDS = CONFIG.get("LOGIN_FIELDS", "").split()
+LOGIN_TOKEN_FIELDS = [path.strip() for path in CONFIG.get("LOGIN_TOKEN_FIELD", "").split(",") if path.strip()]
+LOGIN_CHECK_URL = CONFIG.get("LOGIN_CHECK_URL", "")
+LOGIN_COOKIE = CONFIG.get("LOGIN_COOKIE", "")
+API_TIMEOUT_SECONDS = 15
 
 
 def run(args, cwd=None):
@@ -308,6 +319,128 @@ def need(args):
     print("noted in " + path)
 
 
+def read_accounts():
+    if not os.path.exists(ACCOUNTS_FILE):
+        sys.exit("wf: no accounts file at '%s' (ACCOUNTS_FILE in config.env)" % ACCOUNTS_FILE)
+    values = {}
+    with open(ACCOUNTS_FILE) as source:
+        for line in source:
+            name, separator, value = line.strip().partition("=")
+            if separator and not name.startswith("#"):
+                values[name.strip()] = value.strip().strip("'\"")
+    return values
+
+
+def call_api(url, token=None, body=None):
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=API_TIMEOUT_SECONDS) as response:
+            return response.status, json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode(errors="replace")[:200]
+    except (urllib.error.URLError, TimeoutError) as error:
+        return 0, str(error)
+
+
+def write_private_file(path, content):
+    descriptor = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w") as target:
+        target.write(content)
+    os.replace(path + ".tmp", path)
+
+
+def token_path(account):
+    return os.path.join(STATE, "token-%s" % account.lower())
+
+
+def read_cached_token(account):
+    path = token_path(account)
+    if not os.path.exists(path):
+        return None
+    with open(path) as source:
+        return source.read().strip() or None
+
+
+def is_token_alive(token):
+    status, _ = call_api(LOGIN_CHECK_URL, token=token)
+    return status == 200
+
+
+def find_token(answer):
+    for path in LOGIN_TOKEN_FIELDS:
+        value = answer
+        for name in path.split("."):
+            value = value.get(name) if isinstance(value, dict) else None
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def login_by_api(account):
+    accounts = read_accounts()
+    username = accounts.get(account + "_USER")
+    password = accounts.get(account + "_PASS")
+    if not username or not password:
+        sys.exit("wf: the accounts file has no %s_USER or %s_PASS" % (account, account))
+    user_field, password_field = LOGIN_FIELDS
+    status, answer = call_api(LOGIN_URL, body={user_field: username, password_field: password})
+    if status != 200:
+        sys.exit("wf: login of %s failed: %s %s" % (account, status, answer))
+    token = find_token(answer)
+    if not token:
+        sys.exit("wf: the login answer of %s has no %s" % (account, " or ".join(LOGIN_TOKEN_FIELDS)))
+    os.makedirs(STATE, exist_ok=True)
+    write_private_file(token_path(account), token)
+
+
+def session_folder():
+    pid = find_session()["pid"]
+    result = run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"])
+    for line in result.stdout.splitlines():
+        if line.startswith("n"):
+            return line[1:]
+    sys.exit("wf: cannot read the folder of the session")
+
+
+def write_login_snippet(account, origin):
+    folder = os.path.join(session_folder(), ".playwright-mcp")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "login-%s.js" % account.lower())
+    snippet = (
+        "async (page) => {\n"
+        "  const reader = await page.context().newPage();\n"
+        "  await reader.goto(%s);\n"
+        "  const token = (await reader.textContent('body')).trim();\n"
+        "  await reader.close();\n"
+        "  await page.context().addCookies([{ name: %s, value: token, url: %s, sameSite: 'Lax' }]);\n"
+        "  await page.goto(%s);\n"
+        "  return page.url();\n"
+        "}\n"
+        % (json.dumps("file://" + token_path(account)), json.dumps(LOGIN_COOKIE), json.dumps(origin), json.dumps(origin + "/"))
+    )
+    write_private_file(path, snippet)
+    return os.path.join(".playwright-mcp", os.path.basename(path))
+
+
+def login(args):
+    if not LOGIN_URL:
+        sys.exit("wf: LOGIN_URL is empty in config.env. Log in through the login form, as accounts.md says")
+    account = args.account.upper()
+    if not account:
+        sys.exit("wf: give --account, or set DEFAULT_ACCOUNT in config.env")
+    address = urllib.parse.urlsplit(args.origin)
+    if not address.scheme or not address.netloc:
+        sys.exit("wf: give the origin of the page, for example http://localhost:3170")
+    token = read_cached_token(account)
+    if not token or not is_token_alive(token):
+        login_by_api(account)
+    print(write_login_snippet(account, "%s://%s" % (address.scheme, address.netloc)))
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="wf")
     commands = parser.add_subparsers(dest="command_name", required=True)
@@ -348,6 +481,11 @@ def build_parser():
     need_parser = commands.add_parser("need")
     need_parser.add_argument("text")
     need_parser.set_defaults(action=need)
+
+    login_parser = commands.add_parser("login")
+    login_parser.add_argument("origin")
+    login_parser.add_argument("--account", default=DEFAULT_ACCOUNT)
+    login_parser.set_defaults(action=login)
     return parser
 
 

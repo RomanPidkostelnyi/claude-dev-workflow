@@ -17,8 +17,9 @@ REQUIRED=(
 OPTIONAL=(
   SPECS_DIR SPECS_GITHUB SPECS_CASES_DIR BACKEND_DIR BACKEND_GITHUB
   QA_BOT_LOGIN QA_BOT_STATUS_HEADING IGNORED_CHECKS MEMORY_DIR OTHER_PR_REPOS
+  ACCOUNTS_FILE DEFAULT_ACCOUNT LOGIN_URL LOGIN_FIELDS LOGIN_TOKEN_FIELD LOGIN_CHECK_URL LOGIN_COOKIE
 )
-PATH_VALUES=(APP_REPO_DIR SPECS_DIR BACKEND_DIR RECORDINGS_DIR MEMORY_DIR)
+PATH_VALUES=(APP_REPO_DIR SPECS_DIR BACKEND_DIR RECORDINGS_DIR MEMORY_DIR ACCOUNTS_FILE)
 
 is_force=false
 if [ "${1:-}" = "--force" ]; then
@@ -56,6 +57,16 @@ check_other_pr_repos() {
   done
 }
 
+check_login() {
+  [ -n "$LOGIN_URL" ] || return 0
+  local name fields
+  for name in ACCOUNTS_FILE LOGIN_FIELDS LOGIN_TOKEN_FIELD LOGIN_CHECK_URL LOGIN_COOKIE; do
+    [ -n "${!name}" ] || fail "LOGIN_URL is set, but $name is empty"
+  done
+  fields=($LOGIN_FIELDS)
+  [ "${#fields[@]}" -eq 2 ] || fail "LOGIN_FIELDS needs two names: the user field and the password field"
+}
+
 load_config() {
   [ -f "$REPO_DIR/config.env" ] || fail "copy config.example.env to config.env and fill it in"
   [ -f "$REPO_DIR/project.md" ] || fail "copy project.example.md to project.md and fill it in"
@@ -76,6 +87,7 @@ load_config() {
   done
   check_agent_tools
   check_other_pr_repos
+  check_login
 }
 
 list_targets() {

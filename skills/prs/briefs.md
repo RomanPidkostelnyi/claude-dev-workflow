@@ -220,8 +220,13 @@ Verify steps again.
 - The diff has no change that an item does not need.
 - The diff does not undo a requirement of the ticket or an earlier fix of the PR.
 - The diff obeys the rules in "Fix".
+- If a fix or a PR edit changes a fact of the PR body, find each sentence of the body that states
+  the old fact, also in "How to test", and change it. The top part keeps two to five sentences.
 - The commit message, each draft reply and each PR edit obey the writing rules of the repository.
 - Check each sentence of a reply against these rules before you post it.
+- For each fact about the code or the backend in a draft reply, a PR edit, a commit message or a
+  change of an instruction file, write down the `file:line` that decides it. Follow each call to the
+  function that gives the result. If you find no line, remove the sentence.
 
 ### Draft the replies
 

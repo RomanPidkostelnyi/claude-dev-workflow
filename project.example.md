@@ -92,6 +92,20 @@ Tickets that belong to another skill. `/work` and `/triage` list them under "For
 - Find an embedded app frame by its route (`localhost:<apps port>/chats/…`), not by its file path.
   A hidden prefetch frame can exist.
 
+## Test accounts
+
+- Only the `test` server has the accounts of `ACCOUNTS_FILE`. On another server, the cases that need
+  a login are Not checked.
+- Accounts:
+
+  | Account | Use it for |
+  | --- | --- |
+  | `USER1` | The default user (`DEFAULT_ACCOUNT`). |
+  | `USER2` | A second user, when a case needs two users. |
+  | `ADMIN` | A page of the `admin` app. |
+
+- An account keeps at most 8 sessions. Each login over the limit ends the oldest session.
+
 ## E2e
 
 - Test folder: the value of `E2E_TESTS_DIR` in `config.env`.

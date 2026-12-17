@@ -2,10 +2,18 @@
 set -uo pipefail
 WF="$(cd "$(dirname "$0")/../bin" && pwd)/wf"
 export WF_ROOT=$(mktemp -d)
-cat >"$WF_ROOT/config.env" <<'EOF'
+cat >"$WF_ROOT/config.env" <<EOF
 TICKET_PREFIX="ABC"
 BASE_BRANCH="develop"
+ACCOUNTS_FILE="$WF_ROOT/accounts.env"
+DEFAULT_ACCOUNT="USER1"
+LOGIN_URL="http://127.0.0.1:9/login"
+LOGIN_FIELDS="login password"
+LOGIN_TOKEN_FIELD="token"
+LOGIN_CHECK_URL="http://127.0.0.1:9/profile"
+LOGIN_COOKIE="auth_token"
 EOF
+printf 'USER1_USER=one\nUSER1_PASS=secret\n' >"$WF_ROOT/accounts.env"
 passed=0
 failed=0
 expect() {
@@ -98,6 +106,12 @@ $WF slot heavy --wait 5 -- true
 expect "slot is free after a crash" 0 $?
 $WF slot heavy --wait 5 -- bash -c 'exit 7'
 expect "exit code of the job is kept" 7 $?
+
+WF_SESSION_PID=$one $WF login localhost:3170 2>/dev/null
+expect "login refuses an origin without a scheme" 1 $?
+WF_SESSION_PID=$one $WF login http://localhost:3170 --account nobody 2>/dev/null
+expect "login refuses an account that the accounts file does not have" 1 $?
+expect "login writes no token for a refused account" "absent" "$([ -e "$WF_ROOT/state/token-nobody" ] && echo present || echo absent)"
 kill $one $two $pids 2>/dev/null
 pkill -P $$ sleep 2>/dev/null
 echo "passed $passed, failed $failed"
